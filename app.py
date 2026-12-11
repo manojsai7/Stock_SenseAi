@@ -44,7 +44,7 @@ def _ensure_hf_lfs_hydrated() -> None:
         return
 
     project_root = Path(__file__).resolve().parent
-    for folder in ("models_storage", "models_storage_stationary", "models_storage_v2"):
+    for folder in ("models_storage", "models_storage_stationary", "models_storage_v2", "models_storage_v3"):
         target_dir = project_root / folder
         if not target_dir.exists():
             continue
@@ -52,7 +52,7 @@ def _ensure_hf_lfs_hydrated() -> None:
             if artifact.is_file() and artifact.suffix in {".keras", ".pkl"}:
                 try:
                     size = artifact.stat().st_size
-                    is_stub = size < 512
+                    is_stub = size < 220
                     if not is_stub and size < 2048:
                         head = artifact.read_bytes()[:32]
                         is_stub = head.startswith(b"version https://git-lfs")
@@ -69,6 +69,7 @@ def _ensure_hf_lfs_hydrated() -> None:
                     print(f"[HF-HYDRATE] Notice for {artifact.name}: {exc}")
 
 
+_ensure_hf_lfs_hydrated()
 pred_service = PredictionService()
 
 

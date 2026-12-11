@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import pickle
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -60,6 +61,29 @@ class V3EnsembleService:
         manifest = self.models_dir / clean_sym / "manifest_v3.json"
         return manifest.is_file()
 
+    def _maybe_hydrate_hf_stub(self, fpath: Path) -> None:
+        space_id = os.getenv("SPACE_ID")
+        if not space_id or not fpath.is_file():
+            return
+        try:
+            size = fpath.stat().st_size
+            is_stub = size < 220
+            if not is_stub and size < 2048:
+                is_stub = fpath.read_bytes()[:32].startswith(b"version https://git-lfs")
+            if not is_stub:
+                return
+            from huggingface_hub import hf_hub_download
+            rel_path = fpath.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+            fpath.unlink(missing_ok=True)
+            hf_hub_download(
+                repo_id=space_id,
+                repo_type="space",
+                filename=rel_path,
+                local_dir=str(PROJECT_ROOT),
+            )
+        except Exception as exc:
+            logger.warning(f"[V3 HF-HYDRATE] Hydration notice for {fpath.name}: {exc}")
+
     def _load_bundle(self, symbol: str) -> Dict[str, Any]:
         clean = symbol.strip().upper()
         if clean in self._bundles:
@@ -75,6 +99,7 @@ class V3EnsembleService:
         resolved: Dict[str, Path] = {}
         for role, entry in artifacts.items():
             fpath = clean_dir / entry["file"]
+            self._maybe_hydrate_hf_stub(fpath)
             if not fpath.is_file():
                 raise FileNotFoundError(f"Missing V3 artifact {fpath.name} for {clean}")
             if _file_sha256(fpath) != entry.get("sha256"):
@@ -82,8 +107,12 @@ class V3EnsembleService:
             resolved[role] = fpath
 
         nn_model = keras.models.load_model(resolved["nn_model"])
-        with resolved["gbdt_model"].open("rb") as f:
-            gbdt_model = pickle.load(f)
+        gbdt_model = None
+        try:
+            with resolved["gbdt_model"].open("rb") as f:
+                gbdt_model = pickle.load(f)
+        except Exception as exc:
+            logger.warning(f"[V3] Optional GBDT unpickle fallback for {clean}: {exc}")
         with resolved["ridge_model"].open("rb") as f:
             ridge_model = pickle.load(f)
         with resolved["feature_scaler"].open("rb") as f:
@@ -126,7 +155,6 @@ class V3EnsembleService:
         nn_ret = bundle["target_scaler"].inverse_transform(nn_raw.reshape(-1, 1)).flatten()
 
         X_tab = summarize_v3_window(X_scaled)
-        gbdt_ret = np.asarray(bundle["gbdt_model"].predict(X_tab), dtype=float).reshape(-1)
         ridge_ret = np.asarray(bundle["ridge_model"].predict(X_tab), dtype=float).reshape(-1)
 
         weights = bundle["metadata"].get("ensemble_weights", {"nn": 0.5, "gbdt": 0.3, "ridge": 0.2})
@@ -135,7 +163,12 @@ class V3EnsembleService:
         w_ri = float(weights.get("ridge", 0.2))
         bias = float(bundle["metadata"].get("validation_median_bias_offset", 0.0))
 
-        blended = (w_nn * nn_ret) + (w_gb * gbdt_ret) + (w_ri * ridge_ret) - bias
+        if bundle["gbdt_model"] is not None:
+            gbdt_ret = np.asarray(bundle["gbdt_model"].predict(X_tab), dtype=float).reshape(-1)
+            blended = (w_nn * nn_ret) + (w_gb * gbdt_ret) + (w_ri * ridge_ret) - bias
+        else:
+            denom = max(w_nn + w_ri, 1e-6)
+            blended = ((w_nn / denom) * nn_ret) + ((w_ri / denom) * ridge_ret) - bias
         return np.clip(blended, -0.05, 0.05)
 
     def compute_oot_and_next_forecast(

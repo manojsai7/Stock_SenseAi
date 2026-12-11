@@ -470,6 +470,7 @@ class VerificationService:
         v3_model_metrics: Optional[Dict[str, Any]] = None
         v3_reliability: Optional[Dict[str, Any]] = None
         v3_meta: Optional[Dict[str, Any]] = None
+        v3_error: Optional[str] = None
 
         if v3_ensemble_service.is_supported(clean_symbol) and len(completed_df) >= 85:
             try:
@@ -516,6 +517,7 @@ class VerificationService:
                         sha_verified=True,
                     )
             except Exception as exc:
+                v3_error = str(exc)
                 logger.warning(f"[VERIFICATION] V3 ensemble verification skipped for {clean_symbol}: {exc}")
 
         models_comparison: List[Dict[str, Any]] = []
@@ -607,6 +609,7 @@ class VerificationService:
             "naive_metrics": naive_metrics,
             "reliability_score": reliability,
             "v3_available": bool(v3_next_forecast and v3_model_metrics),
+            "v3_error": v3_error,
             "v3_next_forecast": v3_next_forecast,
             "v3_model_metrics": v3_model_metrics,
             "v3_reliability_score": v3_reliability,
