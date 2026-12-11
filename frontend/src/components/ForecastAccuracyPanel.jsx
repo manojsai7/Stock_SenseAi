@@ -598,7 +598,7 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
             </div>
             <span className="metric-desc">
               {activeMetrics.sample_size <= 2
-                ? `1 / ${activeMetrics.sample_size} Correct directional predictions · Very limited evidence (${activeMetrics.sample_size} resolved forecast)`
+                ? `${Math.round(((activeMetrics.directional_accuracy_pct || 0) / 100) * activeMetrics.sample_size)} / ${activeMetrics.sample_size} Correct directional predictions · Very limited evidence (${activeMetrics.sample_size} resolved forecast${activeMetrics.sample_size === 1 ? '' : 's'})`
                 : 'Correct sign match: sign(r̂) == sign(r)'}
             </span>
           </div>

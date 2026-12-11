@@ -1,0 +1,40 @@
+.rb-spotlight-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
+}
+
+.rb-spotlight-card:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-md);
+}
+
+.rb-spotlight-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: var(--rb-spot-opacity, 0);
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    280px circle at var(--rb-spot-x, 50%) var(--rb-spot-y, 50%),
+    var(--rb-spot-color, rgba(17, 122, 86, 0.08)),
+    transparent 70%
+  );
+  z-index: 0;
+}
+
+.rb-spotlight-inner {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-spotlight-glow {
+    display: none;
+  }
+}

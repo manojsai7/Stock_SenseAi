@@ -1,0 +1,58 @@
+.rb-shiny-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font: 700 0.66rem var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow: hidden;
+  border: 1px solid transparent;
+}
+
+.rb-shiny-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  animation: rb-shine 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.rb-shiny-badge.tone-emerald {
+  background: var(--green-tint);
+  border-color: var(--green-border);
+  color: var(--primary-green);
+}
+
+.rb-shiny-badge.tone-blue {
+  background: var(--blue-tint);
+  border-color: #bfd7f8;
+  color: var(--accent-blue);
+}
+
+.rb-shiny-badge.tone-amber {
+  background: var(--amber-tint);
+  border-color: var(--amber-border);
+  color: #b45309;
+}
+
+@keyframes rb-shine {
+  0%, 60% { transform: translateX(-120%); }
+  100% { transform: translateX(130%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-shiny-badge::after {
+    animation: none;
+    display: none;
+  }
+}

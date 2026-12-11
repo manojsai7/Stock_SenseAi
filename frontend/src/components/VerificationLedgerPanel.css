@@ -637,8 +637,104 @@
   line-height: 1.45;
 }
 
+.verify-leaderboard-box {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.leaderboard-head h3 {
+  margin: 0 0 2px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.leaderboard-head p {
+  margin: 0 0 12px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.leaderboard-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.leaderboard-card {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 14px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.leaderboard-card.is-selected {
+  border-color: var(--primary-green);
+  box-shadow: 0 2px 12px rgba(17, 122, 86, 0.08);
+}
+
+.lb-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lb-badge {
+  font: 700 0.6rem var(--font-mono);
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+
+.lb-score-pill {
+  font: 700 0.72rem var(--font-mono);
+}
+
+.lb-name {
+  margin: 0 0 2px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lb-arch {
+  display: block;
+  margin-bottom: 11px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.lb-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lb-stats-row > div span {
+  display: block;
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+
+.lb-stats-row > div strong {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
 @media (max-width: 960px) {
   .reliability-hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .leaderboard-cards-grid {
     grid-template-columns: 1fr;
   }
 }

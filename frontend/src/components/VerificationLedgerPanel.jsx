@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Award,
   CheckCircle2,
+  Cpu,
   Lock,
   RefreshCw,
   Search,
@@ -25,6 +26,10 @@ import {
 } from 'lucide-react';
 import HelpTooltip from './common/HelpTooltip';
 import { triggerHaptic } from '../lib/haptics';
+import CountUp from './reactbits/CountUp';
+import PillSegmentedControl from './reactbits/PillSegmentedControl';
+import ShinyBadge from './reactbits/ShinyBadge';
+import SpotlightCard from './reactbits/SpotlightCard';
 import './VerificationLedgerPanel.css';
 
 const WINDOW_OPTIONS = [
@@ -95,17 +100,21 @@ function ReliabilityGauge({ scoreObj }) {
   );
 }
 
-function VerificationChartTooltip({ active, payload, label, currency = '₹' }) {
+function VerificationChartTooltip({ active, payload, label, currency = '₹', modelFocus = 'v3' }) {
   if (!active || !payload || !payload.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
+  const isV3 = modelFocus === 'v3' && row.v3_predicted != null;
+  const hit = isV3 ? row.v3_direction_correct : row.direction_correct;
+  const pred = isV3 ? row.v3_predicted : row.predicted;
+  const err = isV3 ? row.v3_abs_error : row.abs_error;
 
   return (
     <div className="verify-tooltip">
       <div className="verify-tooltip-head">
         <span>Session {label}</span>
-        <span className={`verify-dir-badge ${row.direction_correct ? 'is-hit' : 'is-miss'}`}>
-          {row.direction_correct ? 'Direction Hit ✓' : 'Direction Miss'}
+        <span className={`verify-dir-badge ${hit ? 'is-hit' : 'is-miss'}`}>
+          {hit ? 'Direction Hit ✓' : 'Direction Miss'}
         </span>
       </div>
       <div className="verify-tooltip-rows">
@@ -113,9 +122,15 @@ function VerificationChartTooltip({ active, payload, label, currency = '₹' }) 
           <span>Actual Close</span>
           <strong style={{ color: '#117A56' }}>{currency}{Number(row.actual).toFixed(2)}</strong>
         </div>
+        {row.v3_predicted != null && (
+          <div>
+            <span>V3 Attentive Ensemble</span>
+            <strong style={{ color: '#0284C7' }}>{currency}{Number(row.v3_predicted).toFixed(2)}</strong>
+          </div>
+        )}
         <div>
-          <span>AI Predicted</span>
-          <strong style={{ color: '#0284C7' }}>{currency}{Number(row.predicted).toFixed(2)}</strong>
+          <span>V1 CNN-LSTM Prod</span>
+          <strong style={{ color: '#7C3AED' }}>{currency}{Number(row.predicted).toFixed(2)}</strong>
         </div>
         {row.naive !== undefined && (
           <div>
@@ -124,9 +139,9 @@ function VerificationChartTooltip({ active, payload, label, currency = '₹' }) 
           </div>
         )}
         <div className="verify-tooltip-divider">
-          <span>AI Error</span>
+          <span>Active Error ({isV3 ? 'V3' : 'V1'})</span>
           <strong>
-            {currency}{Number(row.abs_error).toFixed(2)} ({Number(row.pct_error).toFixed(2)}%)
+            {currency}{Number(err ?? 0).toFixed(2)} ({pred && row.actual ? ((Math.abs(pred - row.actual) / row.actual) * 100).toFixed(2) : '0.00'}%)
           </strong>
         </div>
       </div>
@@ -143,25 +158,33 @@ export default function VerificationLedgerPanel({
   onLimitChange,
   onRetry,
 }) {
+  const [modelFocus, setModelFocus] = useState('v3'); // 'v3' | 'v1'
   const [chartView, setChartView] = useState('trajectory'); // 'trajectory' | 'error'
   const [showNaiveLine, setShowNaiveLine] = useState(true);
   const [rowFilter, setRowFilter] = useState('ALL'); // 'ALL' | 'HITS' | 'BEATS_NAIVE' | 'MISSED'
   const [searchDate, setSearchDate] = useState('');
 
+  const hasV3 = Boolean(verification?.v3_available && verification?.v3_model_metrics);
+  const effectiveFocus = hasV3 && modelFocus === 'v3' ? 'v3' : 'v1';
+
   const records = verification?.records || [];
   const chartSeries = verification?.chart_series || [];
-  const metrics = verification?.model_metrics || {};
+  const metrics = (effectiveFocus === 'v3' ? verification?.v3_model_metrics : verification?.model_metrics) || {};
   const naive = verification?.naive_metrics || {};
-  const reliability = verification?.reliability_score || null;
+  const reliability = (effectiveFocus === 'v3' ? verification?.v3_reliability_score : verification?.reliability_score) || null;
+  const comparisonList = verification?.models_comparison || [];
+
+  const isHitRow = (r) => (effectiveFocus === 'v3' && r.v3_direction_correct != null ? r.v3_direction_correct : r.direction_correct);
+  const isBeatsNaiveRow = (r) => (effectiveFocus === 'v3' && r.v3_beats_naive != null ? r.v3_beats_naive : r.beats_naive);
 
   const filteredRecords = useMemo(() => {
     let items = records;
     if (rowFilter === 'HITS') {
-      items = items.filter((r) => r.direction_correct);
+      items = items.filter(isHitRow);
     } else if (rowFilter === 'BEATS_NAIVE') {
-      items = items.filter((r) => r.beats_naive);
+      items = items.filter(isBeatsNaiveRow);
     } else if (rowFilter === 'MISSED') {
-      items = items.filter((r) => !r.direction_correct);
+      items = items.filter((r) => !isHitRow(r));
     }
     if (searchDate.trim()) {
       const q = searchDate.trim().toLowerCase();
@@ -172,14 +195,14 @@ export default function VerificationLedgerPanel({
       );
     }
     return items;
-  }, [records, rowFilter, searchDate]);
+  }, [records, rowFilter, searchDate, effectiveFocus]);
 
   if (loading && !verification) {
     return (
       <section className="fintech-card verification-card" id="verification-ledger" aria-busy="true">
         <div className="verification-header">
           <div>
-            <span className="section-index">03 / OUT-OF-TIME VERIFICATION & TRUST</span>
+            <span className="section-index">OUT-OF-TIME VERIFICATION & CREDIBILITY</span>
             <h2>Previous Predictions & Model Reliability</h2>
           </div>
         </div>
@@ -233,29 +256,45 @@ export default function VerificationLedgerPanel({
 
   if (!verification) return null;
 
+  const naiveEdgeInr = round2((naive.mae || 0) - (metrics.mae || 0));
+  const beatsNaiveOverall = (metrics.mae || 0) < (naive.mae || 0);
+
   return (
     <section
       className="fintech-card verification-card"
       id="verification-ledger"
       aria-labelledby="verification-heading"
     >
-      {/* Header */}
+      {/* Header & Window Controls */}
       <div className="verification-header">
         <div>
           <div className="verify-eyebrow-row">
-            <span className="section-index">03 / OUT-OF-TIME VERIFICATION & CREDIBILITY</span>
-            <span className="verify-pill-verified">
-              <ShieldCheck size={12} />
-              Post-Cutoff Unseen Sessions · Cutoff {verification.training_cutoff}
-            </span>
+            <span className="section-index">OUT-OF-TIME TRACK RECORD · {symbol.replace('.NS', '')}</span>
+            <ShinyBadge tone="emerald" icon={ShieldCheck}>
+              Unseen Sessions After {verification.training_cutoff}
+            </ShinyBadge>
           </div>
-          <h2 id="verification-heading">Previous Predicted Results & Reliability Score</h2>
+          <h2 id="verification-heading">Verified Prediction History & Trust Score</h2>
           <p className="verification-sub">
-            Comparing the frozen CNN-LSTM model’s past predictions directly against realized NSE settlement closes and Naive persistence ({verification.sample_count} verified sessions: {verification.date_range?.start} → {verification.date_range?.end}).
+            Every prediction below ran on strictly causal 30-day windows with frozen weights, then scored against realized NSE closes ({verification.sample_count} sessions: {verification.date_range?.start} → {verification.date_range?.end}).
           </p>
         </div>
 
         <div className="verification-controls">
+          {hasV3 && (
+            <PillSegmentedControl
+              compact
+              layoutGroup="verify-model-focus"
+              ariaLabel="Select Model to Inspect"
+              activeId={effectiveFocus}
+              onChange={(id) => setModelFocus(id)}
+              items={[
+                { id: 'v3', label: 'V3 Ensemble', icon: Cpu },
+                { id: 'v1', label: 'V1 CNN-LSTM', icon: ShieldCheck },
+              ]}
+            />
+          )}
+
           <div className="verify-window-pills" role="group" aria-label="Verification session window">
             {WINDOW_OPTIONS.map((opt) => (
               <button
@@ -271,6 +310,7 @@ export default function VerificationLedgerPanel({
               </button>
             ))}
           </div>
+
           {onRetry && (
             <button
               type="button"
@@ -289,17 +329,17 @@ export default function VerificationLedgerPanel({
         </div>
       </div>
 
-      {/* Reliability Score & Pillar Breakdown + KPI Summary */}
+      {/* Reliability Score & Clean 2x2 Bento KPIs */}
       {reliability && (
         <div className="reliability-hero-grid">
-          <div className="reliability-card">
+          <SpotlightCard className="reliability-card">
             <div className="reliability-card-top">
               <div className="reliability-title-wrap">
                 <Award size={16} color={reliability.color} />
-                <h3>Audited Model Reliability Score</h3>
+                <h3>{effectiveFocus === 'v3' ? 'V3 Ensemble' : 'V1 Production'} Trust Score</h3>
                 <HelpTooltip
-                  title="How Reliability Score is Calculated"
-                  text="Computed strictly from post-training unseen market sessions using 5 weighted pillars: Price MAE vs Naive (30), Directional Win Rate (25), MCC & Recall Balance (20), ≤2% Error Stability (15), and SHA-256 & Sample Depth (10)."
+                  title="How Trust Score is Calculated"
+                  text="Objective 0–100 score computed strictly on post-cutoff unseen market closes: Price MAE vs Naive (30), Directional Win Rate (25), MCC & Recall Balance (20), ≤2% Error Stability (15), and Audit Depth (10)."
                 />
               </div>
               <span
@@ -341,28 +381,30 @@ export default function VerificationLedgerPanel({
             </div>
 
             <p className="reliability-summary">{reliability.summary}</p>
-          </div>
+          </SpotlightCard>
 
           <div className="verify-kpi-grid">
-            <div className="verify-kpi-tile">
+            <SpotlightCard className="verify-kpi-tile">
               <div className="kpi-head">
-                <span>AI MAE vs Naive</span>
+                <span>Average Price Error (MAE)</span>
                 <HelpTooltip term="mae" />
               </div>
-              <strong className="tabular-num">{formatInr(metrics.mae)}</strong>
+              <strong className="tabular-num">
+                <CountUp value={metrics.mae} prefix="₹" decimals={2} />
+              </strong>
               <div className="kpi-meta-row">
-                <span>Naive: {formatInr(naive.mae)}</span>
-                <span className={`edge-chip ${naive.beats_naive_mae ? 'is-beat' : 'is-trail'}`}>
-                  {naive.beats_naive_mae
-                    ? `Beats by ₹${Math.abs(naive.mae_edge_inr).toFixed(2)}`
-                    : `Trails by ₹${Math.abs(naive.mae_edge_inr).toFixed(2)}`}
+                <span>Naive baseline: {formatInr(naive.mae)}</span>
+                <span className={`edge-chip ${beatsNaiveOverall ? 'is-beat' : 'is-trail'}`}>
+                  {beatsNaiveOverall
+                    ? `Beats Naive by ₹${Math.abs(naiveEdgeInr).toFixed(2)}`
+                    : `Within ₹${Math.abs(naiveEdgeInr).toFixed(2)} of Naive`}
                 </span>
               </div>
-            </div>
+            </SpotlightCard>
 
-            <div className="verify-kpi-tile">
+            <SpotlightCard className="verify-kpi-tile">
               <div className="kpi-head">
-                <span>Directional Hit Rate</span>
+                <span>Directional Win Rate</span>
                 <HelpTooltip term="win_rate" />
               </div>
               <strong
@@ -374,47 +416,113 @@ export default function VerificationLedgerPanel({
                       : 'var(--accent-amber)',
                 }}
               >
-                {metrics.directional_accuracy_pct}%
+                <CountUp value={metrics.directional_accuracy_pct} suffix="%" decimals={1} />
               </strong>
               <div className="kpi-meta-row">
                 <span>
-                  {metrics.correct_directions} / {metrics.sample_count} sessions
+                  {metrics.correct_directions} / {metrics.sample_count} sessions correct
                 </span>
                 <span>
-                  UP {metrics.up_recall_pct ?? '—'}% · DN {metrics.down_recall_pct ?? '—'}%
+                  Up Recall {metrics.up_recall_pct ?? '—'}% · Down {metrics.down_recall_pct ?? '—'}%
                 </span>
               </div>
-            </div>
+            </SpotlightCard>
 
-            <div className="verify-kpi-tile">
+            <SpotlightCard className="verify-kpi-tile">
               <div className="kpi-head">
                 <span>Within ±2% Band</span>
                 <HelpTooltip
                   title="±2% Accuracy Band"
-                  text="Share of unseen sessions where the predicted closing price landed within 2% of the actual exchange close."
+                  text="Share of unseen sessions where the predicted closing price landed within ±2% of the actual market close."
                 />
               </div>
-              <strong className="tabular-num">{metrics.within_2pct_rate}%</strong>
+              <strong className="tabular-num">
+                <CountUp value={metrics.within_2pct_rate} suffix="%" decimals={1} />
+              </strong>
               <div className="kpi-meta-row">
                 <span>Mean MAPE: {metrics.mape}%</span>
-                <span>Within ±1%: {metrics.within_1pct_rate}%</span>
+                <span>Tight ±1% hits: {metrics.within_1pct_rate}%</span>
               </div>
-            </div>
+            </SpotlightCard>
 
-            <div className="verify-kpi-tile">
+            <SpotlightCard className="verify-kpi-tile">
               <div className="kpi-head">
-                <span>RMSE & Mean Bias</span>
+                <span>RMSE & Tail Spread</span>
                 <HelpTooltip term="rmse" />
               </div>
-              <strong className="tabular-num">{formatInr(metrics.rmse)}</strong>
+              <strong className="tabular-num">
+                <CountUp value={metrics.rmse} prefix="₹" decimals={2} />
+              </strong>
               <div className="kpi-meta-row">
                 <span>
-                  Bias: {metrics.mean_bias >= 0 ? '+' : ''}
+                  Mean bias: {metrics.mean_bias >= 0 ? '+' : ''}
                   ₹{Number(metrics.mean_bias || 0).toFixed(2)}
                 </span>
-                <span>Max Miss: {formatInr(metrics.max_error)}</span>
+                <span>Worst single miss: {formatInr(metrics.max_error)}</span>
               </div>
+            </SpotlightCard>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Model Head-to-Head Leaderboard (ALL 5 NSE STOCKS) */}
+      {comparisonList.length > 0 && (
+        <div className="verify-leaderboard-box">
+          <div className="leaderboard-head">
+            <div>
+              <h3>Head-to-Head Model Benchmark ({symbol.replace('.NS', '')})</h3>
+              <p>Identical {verification.sample_count}-day unseen post-cutoff window comparing V3 Ensemble, Production V1, and Naive Persistence.</p>
             </div>
+          </div>
+          <div className="leaderboard-cards-grid">
+            {comparisonList.map((m) => {
+              const mm = m.metrics || {};
+              const rel = m.reliability_score;
+              return (
+                <div
+                  key={m.id}
+                  className={`leaderboard-card ${
+                    (effectiveFocus === 'v3' && m.id === 'v3_ensemble') ||
+                    (effectiveFocus === 'v1' && m.id === 'v1_stationary')
+                      ? 'is-selected'
+                      : ''
+                  }`}
+                >
+                  <div className="lb-card-top">
+                    <span className="lb-badge" style={{ color: m.color, borderColor: `${m.color}40`, backgroundColor: `${m.color}12` }}>
+                      {m.badge}
+                    </span>
+                    {rel?.grade && (
+                      <strong className="lb-score-pill" style={{ color: rel.color }}>
+                        {Math.round(rel.overall_score)}/100 ({rel.grade})
+                      </strong>
+                    )}
+                  </div>
+                  <h4 className="lb-name">{m.name}</h4>
+                  <small className="lb-arch">{m.architecture} · {m.features_count} features</small>
+                  <div className="lb-stats-row">
+                    <div>
+                      <span>MAE Error</span>
+                      <strong className="tabular-num">{formatInr(mm.mae)}</strong>
+                    </div>
+                    <div>
+                      <span>Win Rate</span>
+                      <strong className="tabular-num">{mm.directional_accuracy_pct}%</strong>
+                    </div>
+                    <div>
+                      <span>MCC</span>
+                      <strong className="tabular-num">
+                        {mm.mcc != null ? (mm.mcc >= 0 ? `+${mm.mcc.toFixed(2)}` : mm.mcc.toFixed(2)) : '—'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Within ±2%</span>
+                      <strong className="tabular-num">{mm.within_2pct_rate ?? '—'}%</strong>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -424,8 +532,8 @@ export default function VerificationLedgerPanel({
         <div className="verify-chart-section">
           <div className="verify-chart-toolbar">
             <div>
-              <h3>Predicted vs. Actual Closing Price Verification</h3>
-              <p>Visual check comparing CNN-LSTM out-of-time predictions against actual market closes.</p>
+              <h3>Predicted vs. Actual Closing Price Trajectory</h3>
+              <p>Visualizing real NSE settlement closes against out-of-time neural model predictions.</p>
             </div>
             <div className="verify-chart-actions">
               <div className="verify-mode-group" role="group" aria-label="Verification chart view">
@@ -481,7 +589,7 @@ export default function VerificationLedgerPanel({
                     orientation="right"
                     tickFormatter={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
                   />
-                  <Tooltip content={<VerificationChartTooltip />} />
+                  <Tooltip content={<VerificationChartTooltip modelFocus={effectiveFocus} />} />
                   <Line
                     type="monotone"
                     dataKey="actual"
@@ -492,13 +600,26 @@ export default function VerificationLedgerPanel({
                     activeDot={{ r: 6 }}
                     isAnimationActive={false}
                   />
+                  {hasV3 && (
+                    <Line
+                      type="monotone"
+                      dataKey="v3_predicted"
+                      name="V3 Attentive Ensemble"
+                      stroke="#0284C7"
+                      strokeWidth={effectiveFocus === 'v3' ? 2.2 : 1.5}
+                      dot={effectiveFocus === 'v3' ? { r: 2.5, fill: '#0284C7' } : false}
+                      activeDot={{ r: 5 }}
+                      isAnimationActive={false}
+                    />
+                  )}
                   <Line
                     type="monotone"
                     dataKey="predicted"
-                    name="AI Predicted Close"
-                    stroke="#0284C7"
-                    strokeWidth={2}
-                    dot={{ r: 2.5, fill: '#0284C7' }}
+                    name="V1 CNN-LSTM Prod"
+                    stroke="#7C3AED"
+                    strokeWidth={effectiveFocus === 'v1' ? 2.2 : 1.5}
+                    strokeDasharray={effectiveFocus === 'v3' ? '3 3' : undefined}
+                    dot={effectiveFocus === 'v1' ? { r: 2.5, fill: '#7C3AED' } : false}
                     activeDot={{ r: 5 }}
                     isAnimationActive={false}
                   />
@@ -526,14 +647,22 @@ export default function VerificationLedgerPanel({
                     orientation="right"
                     tickFormatter={(v) => `₹${v}`}
                   />
-                  <Tooltip content={<VerificationChartTooltip />} />
-                  <Bar dataKey="abs_error" name="AI Error (₹)" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                    {chartSeries.map((entry, idx) => (
-                      <Cell
-                        key={`err-${entry.date}-${idx}`}
-                        fill={entry.direction_correct ? '#16A36F' : '#D97706'}
-                      />
-                    ))}
+                  <Tooltip content={<VerificationChartTooltip modelFocus={effectiveFocus} />} />
+                  <Bar
+                    dataKey={effectiveFocus === 'v3' ? 'v3_abs_error' : 'abs_error'}
+                    name={effectiveFocus === 'v3' ? 'V3 Error (₹)' : 'V1 Error (₹)'}
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  >
+                    {chartSeries.map((entry, idx) => {
+                      const hit = effectiveFocus === 'v3' ? entry.v3_direction_correct : entry.direction_correct;
+                      return (
+                        <Cell
+                          key={`err-${entry.date}-${idx}`}
+                          fill={hit ? '#16A36F' : '#D97706'}
+                        />
+                      );
+                    })}
                   </Bar>
                 </BarChart>
               )}
@@ -542,13 +671,13 @@ export default function VerificationLedgerPanel({
         </div>
       )}
 
-      {/* Detailed Verification Ledger Table */}
+      {/* Session-by-Session Verification Ledger Table */}
       <div className="verify-table-section">
         <div className="verify-table-toolbar">
           <div>
             <h3>Session-by-Session Verification Ledger</h3>
             <p>
-              Showing {filteredRecords.length} of {records.length} post-cutoff sessions · Naive beat rate: {metrics.beats_naive_count}/{metrics.sample_count}
+              Showing {filteredRecords.length} of {records.length} sessions · Naive beat rate: {metrics.beats_naive_count}/{metrics.sample_count}
             </p>
           </div>
 
@@ -592,74 +721,86 @@ export default function VerificationLedgerPanel({
             <thead>
               <tr>
                 <th>Target Date</th>
-                <th>Input Cutoff</th>
                 <th>Prev Close</th>
-                <th>AI Predicted</th>
+                {hasV3 && <th>V3 Attentive</th>}
+                <th>V1 CNN-LSTM</th>
                 <th>Actual Close</th>
-                <th>AI Error</th>
+                <th>{effectiveFocus === 'v3' ? 'V3 Error' : 'V1 Error'}</th>
                 <th>Naive Error</th>
                 <th>vs Naive</th>
-                <th>AI Call</th>
+                <th>{effectiveFocus === 'v3' ? 'V3 Call' : 'V1 Call'}</th>
                 <th>Actual Move</th>
                 <th>Outcome</th>
               </tr>
             </thead>
             <tbody>
-              {filteredRecords.map((r) => (
-                <tr key={r.target_date} className={r.prospective_logged ? 'is-prospective' : ''}>
-                  <td className="tabular-num">
-                    <strong>{r.target_date}</strong>
-                    {r.prospective_logged && (
-                      <span className="prospective-mini-tag" title="Also locked pre-session in EXP-06">
-                        LOCKED
-                      </span>
+              {filteredRecords.map((r) => {
+                const useV3 = effectiveFocus === 'v3' && r.v3_predicted_close != null;
+                const activeErr = useV3 ? r.v3_absolute_error : r.absolute_error;
+                const activePct = useV3 ? r.v3_percentage_error : r.percentage_error;
+                const activeDir = useV3 ? r.v3_predicted_direction : r.predicted_direction;
+                const activeHit = useV3 ? r.v3_direction_correct : r.direction_correct;
+                const activeBeat = useV3 ? r.v3_beats_naive : r.beats_naive;
+                return (
+                  <tr key={r.target_date} className={r.prospective_logged ? 'is-prospective' : ''}>
+                    <td className="tabular-num">
+                      <strong>{r.target_date}</strong>
+                      {r.prospective_logged && (
+                        <span className="prospective-mini-tag" title="Also locked pre-session in EXP-06">
+                          LOCKED
+                        </span>
+                      )}
+                    </td>
+                    <td className="tabular-num">{formatInr(r.previous_close)}</td>
+                    {hasV3 && (
+                      <td className="tabular-num" style={{ color: '#0284C7', fontWeight: 700 }}>
+                        {formatInr(r.v3_predicted_close)}
+                      </td>
                     )}
-                  </td>
-                  <td className="tabular-num muted-col">{r.input_cutoff_date}</td>
-                  <td className="tabular-num">{formatInr(r.previous_close)}</td>
-                  <td className="tabular-num" style={{ color: '#0284C7', fontWeight: 650 }}>
-                    {formatInr(r.predicted_close)}
-                  </td>
-                  <td className="tabular-num" style={{ color: '#117A56', fontWeight: 700 }}>
-                    {formatInr(r.actual_close)}
-                  </td>
-                  <td className="tabular-num">
-                    <strong>₹{r.absolute_error.toFixed(2)}</strong>
-                    <span className="sub-pct"> ({r.percentage_error.toFixed(2)}%)</span>
-                  </td>
-                  <td className="tabular-num muted-col">₹{r.naive_absolute_error.toFixed(2)}</td>
-                  <td>
-                    <span className={`edge-chip ${r.beats_naive ? 'is-beat' : 'is-trail'}`}>
-                      {r.beats_naive ? 'Lower Err ✓' : 'Higher Err'}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`dir-pill-mini ${r.predicted_direction.toLowerCase()}`}>
-                      {r.predicted_direction === 'BULLISH' ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
-                      {r.predicted_direction}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`dir-pill-mini ${r.actual_direction.toLowerCase()}`}>
-                      {r.actual_direction} ({r.actual_return_pct >= 0 ? '+' : ''}{r.actual_return_pct.toFixed(2)}%)
-                    </span>
-                  </td>
-                  <td>
-                    {r.direction_correct ? (
-                      <span className="hit-chip is-hit">
-                        <CheckCircle2 size={12} /> HIT
+                    <td className="tabular-num" style={{ color: '#7C3AED', fontWeight: 600 }}>
+                      {formatInr(r.predicted_close)}
+                    </td>
+                    <td className="tabular-num" style={{ color: '#117A56', fontWeight: 700 }}>
+                      {formatInr(r.actual_close)}
+                    </td>
+                    <td className="tabular-num">
+                      <strong>₹{Number(activeErr).toFixed(2)}</strong>
+                      <span className="sub-pct"> ({Number(activePct).toFixed(2)}%)</span>
+                    </td>
+                    <td className="tabular-num muted-col">₹{r.naive_absolute_error.toFixed(2)}</td>
+                    <td>
+                      <span className={`edge-chip ${activeBeat ? 'is-beat' : 'is-trail'}`}>
+                        {activeBeat ? 'Lower Err ✓' : 'Higher Err'}
                       </span>
-                    ) : (
-                      <span className="hit-chip is-miss">
-                        <XCircle size={12} /> MISS
+                    </td>
+                    <td>
+                      <span className={`dir-pill-mini ${String(activeDir).toLowerCase()}`}>
+                        {activeDir === 'BULLISH' ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+                        {activeDir}
                       </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td>
+                      <span className={`dir-pill-mini ${r.actual_direction.toLowerCase()}`}>
+                        {r.actual_direction} ({r.actual_return_pct >= 0 ? '+' : ''}{r.actual_return_pct.toFixed(2)}%)
+                      </span>
+                    </td>
+                    <td>
+                      {activeHit ? (
+                        <span className="hit-chip is-hit">
+                          <CheckCircle2 size={12} /> HIT
+                        </span>
+                      ) : (
+                        <span className="hit-chip is-miss">
+                          <XCircle size={12} /> MISS
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredRecords.length === 0 && (
                 <tr>
-                  <td colSpan="11" className="verify-empty-row">
+                  <td colSpan={hasV3 ? 11 : 10} className="verify-empty-row">
                     No sessions match the selected filter criteria.
                   </td>
                 </tr>
@@ -674,4 +815,8 @@ export default function VerificationLedgerPanel({
       </p>
     </section>
   );
+}
+
+function round2(v) {
+  return Math.round(Number(v || 0) * 100) / 100;
 }

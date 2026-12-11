@@ -20,6 +20,7 @@ from backend.core.config import settings
 from backend.services.market_status_service import market_status_service
 from backend.services.model_registry import model_registry
 from backend.services.prediction_service import PredictionService, StaleMarketDataError
+from backend.services.v3_ensemble_service import v3_ensemble_service
 from ml.features.stationary import (
     FEATURE_COLUMNS as STATIONARY_FEATURE_COLUMNS,
     prepare_inference_features,
@@ -47,6 +48,50 @@ def _classify_direction(delta_price: float) -> str:
     if delta_price < -0.05:
         return "BEARISH"
     return "FLAT"
+
+
+def _aggregate_model_metrics(samples: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Shared metric aggregator computing MAE, RMSE, MAPE, bias, directional win rate,
+    balanced Up/Down recall, MCC, tolerance rates, and Naive beat counts.
+    """
+    n = len(samples)
+    abs_errs = np.array([s["absolute_error"] for s in samples], dtype=float)
+    pct_errs = np.array([s["percentage_error"] for s in samples], dtype=float)
+    signed_errs = np.array([s["signed_error"] for s in samples], dtype=float)
+
+    dir_hits = sum(1 for s in samples if s["direction_correct"])
+    beats_naive_count = sum(1 for s in samples if s["beats_naive"])
+    within_1pct_count = sum(1 for s in samples if s["within_1pct"])
+    within_2pct_count = sum(1 for s in samples if s["within_2pct"])
+
+    tp = sum(1 for s in samples if s["actual_direction"] == "BULLISH" and s["predicted_direction"] == "BULLISH")
+    fn = sum(1 for s in samples if s["actual_direction"] == "BULLISH" and s["predicted_direction"] != "BULLISH")
+    tn = sum(1 for s in samples if s["actual_direction"] != "BULLISH" and s["predicted_direction"] != "BULLISH")
+    fp = sum(1 for s in samples if s["actual_direction"] != "BULLISH" and s["predicted_direction"] == "BULLISH")
+
+    up_recall = round((tp / (tp + fn)) * 100.0, 1) if (tp + fn) > 0 else None
+    down_recall = round((tn / (tn + fp)) * 100.0, 1) if (tn + fp) > 0 else None
+    balanced_acc = round((up_recall + down_recall) / 2.0, 1) if (up_recall is not None and down_recall is not None) else None
+    mcc = _safe_mcc(tp, tn, fp, fn)
+
+    return {
+        "mae": round(float(np.mean(abs_errs)), 2),
+        "rmse": round(float(np.sqrt(np.mean(abs_errs ** 2))), 2),
+        "mape": round(float(np.mean(pct_errs)), 2),
+        "mean_bias": round(float(np.mean(signed_errs)), 2),
+        "max_error": round(float(np.max(abs_errs)), 2),
+        "directional_accuracy_pct": round((dir_hits / n) * 100.0, 1),
+        "correct_directions": dir_hits,
+        "up_recall_pct": up_recall,
+        "down_recall_pct": down_recall,
+        "balanced_accuracy_pct": balanced_acc,
+        "mcc": mcc,
+        "within_1pct_rate": round((within_1pct_count / n) * 100.0, 1),
+        "within_2pct_rate": round((within_2pct_count / n) * 100.0, 1),
+        "beats_naive_count": beats_naive_count,
+        "sample_count": n,
+    }
 
 
 def compute_reliability_score(
@@ -239,7 +284,7 @@ class VerificationService:
 
         latest_completed_date = market_status_service.get_latest_completed_trading_day()
         completed_str = latest_completed_date.strftime("%Y-%m-%d")
-        cache_key = f"verify:v1:{clean_symbol}:{completed_str}:{limit}"
+        cache_key = f"verify:multi:{clean_symbol}:{completed_str}:{limit}"
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
@@ -394,57 +439,23 @@ class VerificationService:
         if n == 0:
             raise RuntimeError(f"No valid finite out-of-time predictions could be evaluated for {clean_symbol}.")
 
-        model_errs = np.array([r["absolute_error"] for r in evaluated_records], dtype=float)
+        model_metrics = _aggregate_model_metrics(evaluated_records)
         naive_errs = np.array([r["naive_absolute_error"] for r in evaluated_records], dtype=float)
-        model_pcts = np.array([r["percentage_error"] for r in evaluated_records], dtype=float)
         naive_pcts = np.array([r["naive_percentage_error"] for r in evaluated_records], dtype=float)
-        signed_errs = np.array([r["signed_error"] for r in evaluated_records], dtype=float)
-
-        dir_hits = sum(1 for r in evaluated_records if r["direction_correct"])
-        beats_naive_count = sum(1 for r in evaluated_records if r["beats_naive"])
-        within_1pct_count = sum(1 for r in evaluated_records if r["within_1pct"])
-        within_2pct_count = sum(1 for r in evaluated_records if r["within_2pct"])
-
-        tp = sum(1 for r in evaluated_records if r["actual_direction"] == "BULLISH" and r["predicted_direction"] == "BULLISH")
-        fn = sum(1 for r in evaluated_records if r["actual_direction"] == "BULLISH" and r["predicted_direction"] != "BULLISH")
-        tn = sum(1 for r in evaluated_records if r["actual_direction"] != "BULLISH" and r["predicted_direction"] != "BULLISH")
-        fp = sum(1 for r in evaluated_records if r["actual_direction"] != "BULLISH" and r["predicted_direction"] == "BULLISH")
-
-        up_recall = round((tp / (tp + fn)) * 100.0, 1) if (tp + fn) > 0 else None
-        down_recall = round((tn / (tn + fp)) * 100.0, 1) if (tn + fp) > 0 else None
-        if up_recall is not None and down_recall is not None:
-            balanced_acc = round((up_recall + down_recall) / 2.0, 1)
-        else:
-            balanced_acc = None
-
-        mcc = _safe_mcc(tp, tn, fp, fn)
-
-        model_metrics = {
-            "mae": round(float(np.mean(model_errs)), 2),
-            "rmse": round(float(np.sqrt(np.mean(model_errs ** 2))), 2),
-            "mape": round(float(np.mean(model_pcts)), 2),
-            "mean_bias": round(float(np.mean(signed_errs)), 2),
-            "max_error": round(float(np.max(model_errs)), 2),
-            "directional_accuracy_pct": round((dir_hits / n) * 100.0, 1),
-            "correct_directions": dir_hits,
-            "up_recall_pct": up_recall,
-            "down_recall_pct": down_recall,
-            "balanced_accuracy_pct": balanced_acc,
-            "mcc": mcc,
-            "within_1pct_rate": round((within_1pct_count / n) * 100.0, 1),
-            "within_2pct_rate": round((within_2pct_count / n) * 100.0, 1),
-            "beats_naive_count": beats_naive_count,
-            "sample_count": n,
-        }
-
         naive_dir_hits = sum(1 for r in evaluated_records if r["actual_direction"] == "FLAT")
+        naive_within_1pct = sum(1 for r in evaluated_records if r["naive_percentage_error"] <= 1.0)
+        naive_within_2pct = sum(1 for r in evaluated_records if r["naive_percentage_error"] <= 2.0)
+
         naive_metrics = {
             "mae": round(float(np.mean(naive_errs)), 2),
             "rmse": round(float(np.sqrt(np.mean(naive_errs ** 2))), 2),
             "mape": round(float(np.mean(naive_pcts)), 2),
             "directional_accuracy_pct": round((naive_dir_hits / n) * 100.0, 1),
+            "within_1pct_rate": round((naive_within_1pct / n) * 100.0, 1),
+            "within_2pct_rate": round((naive_within_2pct / n) * 100.0, 1),
             "beats_naive_mae": model_metrics["mae"] < float(np.mean(naive_errs)),
             "mae_edge_inr": round(float(np.mean(naive_errs)) - model_metrics["mae"], 2),
+            "sample_count": n,
         }
 
         reliability = compute_reliability_score(
@@ -454,16 +465,123 @@ class VerificationService:
             sha_verified=True,
         )
 
+        # Evaluate V3 Attentive CNN-BiLSTM + Macro Regime Ensemble across the same post-cutoff horizon
+        v3_next_forecast: Optional[Dict[str, Any]] = None
+        v3_model_metrics: Optional[Dict[str, Any]] = None
+        v3_reliability: Optional[Dict[str, Any]] = None
+        v3_meta: Optional[Dict[str, Any]] = None
+
+        if v3_ensemble_service.is_supported(clean_symbol) and len(completed_df) >= 85:
+            try:
+                v3_eval = v3_ensemble_service.compute_oot_and_next_forecast(
+                    symbol=clean_symbol,
+                    completed_df=completed_df,
+                    training_cutoff=training_cutoff,
+                )
+                v3_next_forecast = v3_eval.get("next_forecast")
+                v3_meta = v3_eval.get("metadata")
+                v3_oot_map = v3_eval.get("oot_by_target_date", {})
+
+                v3_samples: List[Dict[str, Any]] = []
+                for r in evaluated_records:
+                    t_date = r["target_date"]
+                    v3_row = v3_oot_map.get(t_date)
+                    if v3_row:
+                        r["v3_predicted_close"] = v3_row["predicted_close"]
+                        r["v3_predicted_return_pct"] = v3_row["predicted_return_pct"]
+                        r["v3_predicted_direction"] = v3_row["predicted_direction"]
+                        r["v3_absolute_error"] = v3_row["absolute_error"]
+                        r["v3_signed_error"] = v3_row["signed_error"]
+                        r["v3_percentage_error"] = v3_row["percentage_error"]
+                        r["v3_beats_naive"] = v3_row["beats_naive"]
+                        r["v3_direction_correct"] = v3_row["direction_correct"]
+                        v3_samples.append({
+                            "absolute_error": v3_row["absolute_error"],
+                            "percentage_error": v3_row["percentage_error"],
+                            "signed_error": v3_row["signed_error"],
+                            "direction_correct": v3_row["direction_correct"],
+                            "beats_naive": v3_row["beats_naive"],
+                            "within_1pct": v3_row["within_1pct"],
+                            "within_2pct": v3_row["within_2pct"],
+                            "actual_direction": r["actual_direction"],
+                            "predicted_direction": v3_row["predicted_direction"],
+                        })
+
+                if v3_samples:
+                    v3_model_metrics = _aggregate_model_metrics(v3_samples)
+                    v3_reliability = compute_reliability_score(
+                        model_metrics=v3_model_metrics,
+                        naive_metrics=naive_metrics,
+                        sample_count=len(v3_samples),
+                        sha_verified=True,
+                    )
+            except Exception as exc:
+                logger.warning(f"[VERIFICATION] V3 ensemble verification skipped for {clean_symbol}: {exc}")
+
+        models_comparison: List[Dict[str, Any]] = []
+        if v3_model_metrics and v3_reliability:
+            models_comparison.append({
+                "id": "v3_ensemble",
+                "name": "StockSense V3 Attentive Ensemble",
+                "badge": "V3 ATTENTIVE + MACRO",
+                "role": "MULTI_FACTOR_CHALLENGER",
+                "architecture": (v3_meta or {}).get("architecture", "MultiScale-CNN + BiLSTM + MultiHeadAttention"),
+                "features_count": len((v3_meta or {}).get("features", [])) or 19,
+                "color": "#0284C7",
+                "metrics": v3_model_metrics,
+                "reliability_score": v3_reliability,
+                "beats_naive_mae": v3_model_metrics["mae"] < naive_metrics["mae"],
+                "mae_edge_vs_naive": round(naive_metrics["mae"] - v3_model_metrics["mae"], 2),
+                "next_forecast": v3_next_forecast,
+            })
+
+        models_comparison.append({
+            "id": "v1_stationary",
+            "name": "Production CNN-LSTM V1",
+            "badge": "PRODUCTION V1",
+            "role": "PRODUCTION_BASELINE",
+            "architecture": "CNN-LSTM (Conv1D + LSTM)",
+            "features_count": 7,
+            "color": "#117A56",
+            "metrics": model_metrics,
+            "reliability_score": reliability,
+            "beats_naive_mae": model_metrics["mae"] < naive_metrics["mae"],
+            "mae_edge_vs_naive": round(naive_metrics["mae"] - model_metrics["mae"], 2),
+            "next_forecast": None,
+        })
+        models_comparison.append({
+            "id": "naive_persistence",
+            "name": "Naive Persistence Baseline",
+            "badge": "BASELINE",
+            "role": "SANITY_BASELINE",
+            "architecture": "Previous Session Close (Zero Drift)",
+            "features_count": 1,
+            "color": "#D97706",
+            "metrics": {
+                **naive_metrics,
+                "correct_directions": naive_dir_hits,
+                "balanced_accuracy_pct": None,
+                "mcc": None,
+            },
+            "reliability_score": None,
+            "beats_naive_mae": False,
+            "mae_edge_vs_naive": 0.0,
+            "next_forecast": None,
+        })
+
         # Chart series chronological ascending; table records reverse chronological (newest first)
         chart_series = [
             {
                 "date": r["target_date"],
                 "actual": r["actual_close"],
                 "predicted": r["predicted_close"],
+                "v3_predicted": r.get("v3_predicted_close"),
                 "naive": r["naive_close"],
                 "abs_error": r["absolute_error"],
+                "v3_abs_error": r.get("v3_absolute_error"),
                 "pct_error": r["percentage_error"],
                 "direction_correct": r["direction_correct"],
+                "v3_direction_correct": r.get("v3_direction_correct"),
             }
             for r in evaluated_records
         ]
@@ -488,10 +606,15 @@ class VerificationService:
             "model_metrics": model_metrics,
             "naive_metrics": naive_metrics,
             "reliability_score": reliability,
+            "v3_available": bool(v3_next_forecast and v3_model_metrics),
+            "v3_next_forecast": v3_next_forecast,
+            "v3_model_metrics": v3_model_metrics,
+            "v3_reliability_score": v3_reliability,
+            "models_comparison": models_comparison,
             "chart_series": chart_series,
             "records": list(reversed(evaluated_records)),
             "methodology_note": (
-                f"Every prediction was generated using the frozen CNN-LSTM weights and scalers (cutoff {training_cutoff}) "
+                f"Every prediction was generated using frozen weights and scalers (cutoff {training_cutoff}) "
                 f"from strictly causal 30-day windows ending the prior completed session, then scored against realized NSE closes."
             ),
         }

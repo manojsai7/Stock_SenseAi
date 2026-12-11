@@ -105,6 +105,10 @@ export async function getPredictionVerification(symbol, limit = 45) {
   return apiFetch(`${API_BASE}/predictions/${encodeURIComponent(symbol)}/verification${params}`, `Prediction verification unavailable for ${symbol}`);
 }
 
+export async function getMultiModelComparison(symbol) {
+  return apiFetch(`${API_BASE}/predictions/${encodeURIComponent(symbol)}/multi-model`, `Multi-model forecast unavailable for ${symbol}`);
+}
+
 export async function getModelMetrics(symbol) {
   return apiFetch(`${API_BASE}/models/${encodeURIComponent(symbol)}/metrics`, `Evaluation metrics not available for ${symbol}`);
 }

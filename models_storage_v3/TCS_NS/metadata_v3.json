@@ -1,0 +1,61 @@
+{
+  "symbol": "TCS.NS",
+  "model_id": "stocksense-v3-attentive-ensemble",
+  "architecture": "MultiScale-CNN + BiLSTM + MultiHeadAttention + MacroRegime Ensemble",
+  "feature_version": "v3-macro-stationary-18",
+  "features": [
+    "ret_1d",
+    "ret_2d",
+    "ret_5d",
+    "ret_20d",
+    "intraday_ret",
+    "overnight_gap",
+    "hl_range_ratio",
+    "close_pos_in_range",
+    "close_to_ma20",
+    "close_to_ma50",
+    "rsi_14_centered",
+    "macd_hist_pct",
+    "volatility_10_pct",
+    "volume_zscore_20",
+    "nifty_ret_1d",
+    "excess_ret_1d",
+    "sector_excess_5d",
+    "india_vix_chg",
+    "us_overnight_ret"
+  ],
+  "window_size": 30,
+  "training_cutoff": "2026-10-07",
+  "trained_at_utc": "2026-12-11T11:44:48.509971+00:00",
+  "train_samples": 1927,
+  "val_samples": 422,
+  "oot_test_samples": 44,
+  "ensemble_weights": {
+    "nn": 0.35,
+    "gbdt": 0.45,
+    "ridge": 0.2
+  },
+  "validation_median_bias_offset": 0.0012227,
+  "validation_metrics_pre_cutoff": {
+    "n": 422,
+    "mae": 31.53,
+    "naive_mae": 31.51,
+    "rmse": 44.35,
+    "dir_acc": 51.2,
+    "bal_acc": 51.2,
+    "up_rec": 51.4,
+    "down_rec": 51.0,
+    "mcc": 0.024
+  },
+  "untouched_oot_metrics": {
+    "n": 44,
+    "mae": 40.01,
+    "naive_mae": 40.13,
+    "rmse": 53.71,
+    "dir_acc": 52.3,
+    "bal_acc": 52.9,
+    "up_rec": 39.1,
+    "down_rec": 66.7,
+    "mcc": 0.0602
+  }
+}

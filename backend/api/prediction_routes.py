@@ -42,7 +42,7 @@ def get_prediction_verification(
 ):
     """
     Runs strictly causal rolling verification over completed sessions after the model's
-    training cutoff, returning verified predicted-vs-actual closes, Naive comparison,
+    training cutoff, returning verified predicted-vs-actual closes, V3 vs V1 vs Naive comparison,
     and an auditable 0-100 Reliability & Trust Score.
     """
     try:
@@ -55,6 +55,48 @@ def get_prediction_verification(
         raise HTTPException(status_code=503, detail=str(stale))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Verification error for '{symbol}': {str(e)}")
+
+
+@router.get("/predictions/{symbol}/multi-model", summary="Compare V3 Attentive Ensemble vs Production V1 vs Naive")
+def get_multi_model_forecast_comparison(symbol: str):
+    """
+    Returns synchronized next-session forecasts and 45-day post-cutoff benchmark summaries
+    comparing StockSense V3 Attentive Ensemble, Production CNN-LSTM V1, and Naive Persistence
+    for all 5 supported NSE equities (TCS, RELIANCE, INFY, HDFCBANK, ICICIBANK).
+    """
+    try:
+        v1_pred = pred_service.get_prediction(symbol, pipeline_version="stationary-return-v1")
+        ver = verification_service.get_verification_ledger(symbol, limit=45)
+        if not ver.get("supported"):
+            return ver
+        return {
+            "symbol": ver["symbol"],
+            "supported": True,
+            "target_date": v1_pred.get("target_date"),
+            "latest_completed_session": v1_pred.get("latest_completed_session"),
+            "last_close": v1_pred.get("last_close"),
+            "training_cutoff": ver.get("training_cutoff"),
+            "sample_count": ver.get("sample_count"),
+            "v1_next_forecast": {
+                "predicted_close": v1_pred.get("predicted_close"),
+                "expected_change": v1_pred.get("expected_change"),
+                "expected_change_pct": v1_pred.get("expected_change_pct"),
+                "direction": v1_pred.get("direction"),
+                "architecture": v1_pred.get("architecture"),
+            },
+            "v3_next_forecast": ver.get("v3_next_forecast"),
+            "models_comparison": ver.get("models_comparison", []),
+            "reliability_score": ver.get("reliability_score"),
+            "v3_reliability_score": ver.get("v3_reliability_score"),
+        }
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except FileNotFoundError as fe:
+        raise HTTPException(status_code=404, detail=str(fe))
+    except StaleMarketDataError as stale:
+        raise HTTPException(status_code=503, detail=str(stale))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Multi-model comparison error for '{symbol}': {str(e)}")
 
 @router.get("/models", response_model=List[Dict[str, Any]], summary="List Pretrained Model Weights")
 def list_models():

@@ -4,9 +4,11 @@ import { animate, createScope } from 'animejs';
 import {
   Activity,
   AlertTriangle,
-  BarChart3,
   BrainCircuit,
   CandlestickChart as ChartIcon,
+  ChevronDown,
+  ChevronUp,
+  History,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
@@ -14,6 +16,7 @@ import Navbar from './components/Navbar';
 import StockHeader from './components/StockHeader';
 import ForecastPanel from './components/ForecastPanel';
 import ErrorBoundary from './components/ErrorBoundary';
+import PillSegmentedControl from './components/reactbits/PillSegmentedControl';
 import { triggerHaptic } from './lib/haptics';
 
 const StockChart = lazy(() => import('./components/StockChart'));
@@ -39,34 +42,29 @@ import {
 
 const WORKSPACE_TABS = [
   {
-    id: 'terminal',
-    label: 'Market & Forecast',
-    kicker: 'OHLC + Forecast + Verification',
+    id: 'overview',
+    label: 'Overview & Forecast',
+    kicker: 'Chart + V3/V1 Consensus',
     icon: ChartIcon,
   },
   {
-    id: 'explainability',
-    label: 'Explainability & Model',
-    kicker: 'Feature Drivers + CNN-LSTM',
-    icon: BrainCircuit,
-  },
-  {
-    id: 'prospective',
-    label: 'Prospective Track Record',
-    kicker: 'Pre-Session Shadow Scoring',
+    id: 'track_record',
+    label: 'Track Record & Proof',
+    kicker: '44d Verification + Trust Score',
     icon: ShieldCheck,
   },
   {
-    id: 'backtest',
-    label: 'Offline Backtest Lab',
-    kicker: 'Walk-Forward + Legacy Splits',
-    icon: BarChart3,
+    id: 'explainability',
+    label: 'AI Brain & Architecture',
+    kicker: 'Feature Drivers + CNN-LSTM',
+    icon: BrainCircuit,
   },
 ];
 
 export default function App() {
   const [selectedSymbol, setSelectedSymbol] = useState('TCS.NS');
-  const [activeWorkspace, setActiveWorkspace] = useState('terminal');
+  const [activeWorkspace, setActiveWorkspace] = useState('overview');
+  const [showDeepArchive, setShowDeepArchive] = useState(false);
   const [backendStatus, setBackendStatus] = useState('checking'); // 'checking' | 'healthy' | 'offline'
   const [backendIssue, setBackendIssue] = useState(null);
   const [healthMarketStatus, setHealthMarketStatus] = useState(null);
@@ -319,7 +317,12 @@ export default function App() {
 
   const latestCandle = historyData.length > 0 ? historyData[historyData.length - 1] : null;
   const prevCandle = historyData.length > 1 ? historyData[historyData.length - 2] : null;
-  const reliabilityObj = verificationData?.reliability_score;
+  const reliabilityObj = verificationData?.v3_reliability_score || verificationData?.reliability_score;
+  const tabItemsWithBadges = WORKSPACE_TABS.map((t) =>
+    t.id === 'track_record' && reliabilityObj?.overall_score != null
+      ? { ...t, badge: `${Math.round(reliabilityObj.overall_score)} ${reliabilityObj.grade}` }
+      : t
+  );
 
   return (
     <div className="app-shell" id="top">
@@ -376,59 +379,54 @@ export default function App() {
           />
         </motion.div>
 
-        {/* Structured Workspace Navigation */}
-        <nav className="workspace-nav" aria-label="Research Terminal Workspaces" role="tablist">
-          {WORKSPACE_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeWorkspace === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`workspace-tab ${isActive ? 'is-active' : ''}`}
-                onClick={() => {
-                  triggerHaptic('tab');
-                  setActiveWorkspace(tab.id);
-                }}
-              >
-                <span className="workspace-tab-icon">
-                  <Icon size={16} />
-                </span>
-                <span className="workspace-tab-copy">
-                  <strong>{tab.label}</strong>
-                  <small>{tab.kicker}</small>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+        {/* Structured 3-Workspace ReactBits Navigation */}
+        <PillSegmentedControl
+          items={tabItemsWithBadges}
+          activeId={activeWorkspace}
+          onChange={(id) => setActiveWorkspace(id)}
+          layoutGroup="main-workspace-tabs"
+          ariaLabel="StockSense AI Workspaces"
+        />
 
-        {/* WORKSPACE 1: Market, Forecast & Out-of-Time Verification */}
-        {activeWorkspace === 'terminal' && (
-          <div className="workspace-panel" role="tabpanel" aria-label="Market and Forecast">
+        {/* WORKSPACE 1: Overview, Candlestick Chart & Multi-Model Forecast */}
+        {activeWorkspace === 'overview' && (
+          <div className="workspace-panel" role="tabpanel" aria-label="Overview and Forecast">
             <div className="workspace-summary-strip">
               <div className="strip-left-group">
-                <span className="strip-label">ACTIVE PIPELINE</span>
-                <strong>Stationary Return V1 (30-Day Window → Next Close)</strong>
+                <span className="strip-label">ACTIVE ENGINES</span>
+                <strong>V3 Attentive Ensemble + Production CNN-LSTM V1 (30-Day Window → Next Close)</strong>
                 {reliabilityObj?.overall_score != null && (
-                  <a
-                    href="#verification-ledger"
-                    onClick={() => triggerHaptic('subtle')}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('tab');
+                      setActiveWorkspace('track_record');
+                    }}
                     className="strip-trust-badge"
                     style={{
                       color: reliabilityObj.color,
                       borderColor: `${reliabilityObj.color}40`,
                       backgroundColor: `${reliabilityObj.color}14`,
+                      cursor: 'pointer',
                     }}
                   >
                     <ShieldCheck size={12} />
                     Trust {Math.round(reliabilityObj.overall_score)}/100 ({reliabilityObj.grade})
-                  </a>
+                  </button>
                 )}
               </div>
               <div className="strip-actions">
+                <button
+                  type="button"
+                  className="strip-link-btn"
+                  onClick={() => {
+                    triggerHaptic('tab');
+                    setActiveWorkspace('track_record');
+                  }}
+                >
+                  <ShieldCheck size={13} />
+                  Verify Past Results →
+                </button>
                 <button
                   type="button"
                   className="strip-link-btn"
@@ -438,18 +436,7 @@ export default function App() {
                   }}
                 >
                   <Activity size={13} />
-                  Inspect Feature Drivers →
-                </button>
-                <button
-                  type="button"
-                  className="strip-link-btn"
-                  onClick={() => {
-                    triggerHaptic('tab');
-                    setActiveWorkspace('prospective');
-                  }}
-                >
-                  <ShieldCheck size={13} />
-                  Live Shadow Track Record →
+                  Feature Drivers →
                 </button>
               </div>
             </div>
@@ -488,18 +475,24 @@ export default function App() {
                 prediction={prediction}
                 verification={verificationData}
                 onRunPrediction={() => runPrediction(selectedSymbol)}
+                onOpenTrackRecord={() => setActiveWorkspace('track_record')}
                 predicting={predicting}
                 error={forecastError}
                 onRetry={() => runPrediction(selectedSymbol)}
                 symbol={selectedSymbol}
               />
             </motion.div>
+          </div>
+        )}
 
+        {/* WORKSPACE 2: Unified Out-of-Time Verification, Trust Score & Research Archive */}
+        {activeWorkspace === 'track_record' && (
+          <div className="workspace-panel" role="tabpanel" aria-label="Track Record and Verification">
             <motion.div
               className="dashboard-section"
-              initial={{ opacity: 0.92, y: 5 }}
+              initial={{ opacity: 0.94, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
+              transition={{ duration: 0.24 }}
             >
               <ErrorBoundary title="Previous Predicted Results & Reliability Ledger">
                 <Suspense
@@ -521,12 +514,81 @@ export default function App() {
                 </Suspense>
               </ErrorBoundary>
             </motion.div>
+
+            {/* Collapsible Deep Research Logs (Keeps main Track Record clutter-free) */}
+            <section className="fintech-card research-archive-card">
+              <button
+                type="button"
+                className="research-archive-toggle"
+                aria-expanded={showDeepArchive}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setShowDeepArchive((prev) => !prev);
+                }}
+              >
+                <div className="archive-toggle-copy">
+                  <span className="section-index" style={{ marginBottom: '2px' }}>ACADEMIC AUDIT & HISTORICAL FOLDS</span>
+                  <strong>Explore Walk-Forward Fold Archives & Legacy Validation Matrix ({selectedSymbol.replace('.NS', '')})</strong>
+                  <small>Contains historical 2020–2026 walk-forward replays, 6-feature legacy benchmarks, and EXP-05/06 prospective logs.</small>
+                </div>
+                <span className="archive-toggle-pill">
+                  <History size={14} />
+                  <span>{showDeepArchive ? 'Hide Archive' : 'Open Archive'}</span>
+                  {showDeepArchive ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </span>
+              </button>
+
+              {showDeepArchive && (
+                <div className="research-archive-body">
+                  <div className="dashboard-section">
+                    <ErrorBoundary title="Historical Walk-Forward Explorer">
+                      <Suspense
+                        fallback={
+                          <section className="fintech-card" style={{ padding: '24px' }} role="status" aria-busy="true">
+                            Loading historical walk-forward predictions…
+                          </section>
+                        }
+                      >
+                        <HistoricalPredictionExplorer symbol={selectedSymbol} />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </div>
+
+                  <div className="dashboard-section">
+                    <ErrorBoundary title="Legacy 6-Feature Held-Out Benchmark">
+                      <Suspense fallback={null}>
+                        <BenchmarkMatrix metricsData={metricsData} symbol={selectedSymbol} />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </div>
+
+                  {selectedSymbol.trim().toUpperCase() === 'RELIANCE.NS' && (
+                    <>
+                      <div className="dashboard-section">
+                        <ErrorBoundary title="Prospective EXP-05/06 Track Record">
+                          <Suspense fallback={null}>
+                            <ForecastAccuracyPanel symbol={selectedSymbol} />
+                          </Suspense>
+                        </ErrorBoundary>
+                      </div>
+                      <div className="dashboard-section">
+                        <ErrorBoundary title="Prospective Research Model Comparison">
+                          <Suspense fallback={null}>
+                            <ResearchComparisonPanel symbol={selectedSymbol} />
+                          </Suspense>
+                        </ErrorBoundary>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </section>
           </div>
         )}
 
-        {/* WORKSPACE 2: Explainability & Model Anatomy */}
+        {/* WORKSPACE 3: AI Brain, Live Feature Sensitivity & Paper Architecture */}
         {activeWorkspace === 'explainability' && (
-          <div className="workspace-panel" role="tabpanel" aria-label="Explainability and Model Anatomy">
+          <div className="workspace-panel" role="tabpanel" aria-label="AI Brain and Explainability">
             <div className="dashboard-section">
               <ErrorBoundary title="Feature Sensitivity Analysis">
                 <Suspense
@@ -551,84 +613,6 @@ export default function App() {
                   }
                 >
                   <CnnLstmExplainer />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          </div>
-        )}
-
-        {/* WORKSPACE 3: Live Prospective Evaluation & Shadow Tracking */}
-        {activeWorkspace === 'prospective' && (
-          <div className="workspace-panel" role="tabpanel" aria-label="Prospective Track Record">
-            <div className="dashboard-section">
-              <ErrorBoundary title="Forecast Accuracy & Track Record">
-                <Suspense
-                  fallback={
-                    <section className="fintech-card forecast-accuracy-card" role="status" aria-busy="true">
-                      Loading forecast accuracy & track record…
-                    </section>
-                  }
-                >
-                  <ForecastAccuracyPanel
-                    symbol={selectedSymbol}
-                    onOpenBacktestLab={() => {
-                      triggerHaptic('tab');
-                      setActiveWorkspace('backtest');
-                    }}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-
-            {selectedSymbol.trim().toUpperCase() === 'RELIANCE.NS' && (
-              <div className="dashboard-section">
-                <ErrorBoundary title="Prospective Research Model Comparison">
-                  <Suspense
-                    fallback={
-                      <section className="fintech-card research-panel-card" role="status" aria-busy="true">
-                        Loading prospective model comparison…
-                      </section>
-                    }
-                  >
-                    <ResearchComparisonPanel symbol={selectedSymbol} />
-                  </Suspense>
-                </ErrorBoundary>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* WORKSPACE 4: Offline Backtest Lab */}
-        {activeWorkspace === 'backtest' && (
-          <div className="workspace-panel" role="tabpanel" aria-label="Offline Backtest Lab">
-            <div className="dashboard-section">
-              <ErrorBoundary title="Historical Walk-Forward Explorer">
-                <Suspense
-                  fallback={
-                    <section className="fintech-card" style={{ padding: '24px' }} role="status" aria-busy="true">
-                      Loading historical walk-forward predictions…
-                    </section>
-                  }
-                >
-                  <section className="fintech-card" style={{ padding: '24px' }}>
-                    <HistoricalPredictionExplorer symbol={selectedSymbol} />
-                  </section>
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-
-            <div className="dashboard-section">
-              <ErrorBoundary title="Legacy 6-Feature Held-Out Benchmark">
-                <Suspense
-                  fallback={
-                    metricsData ? (
-                      <div className="benchmark-loading" role="status">
-                        Loading historical evaluation…
-                      </div>
-                    ) : null
-                  }
-                >
-                  <BenchmarkMatrix metricsData={metricsData} symbol={selectedSymbol} />
                 </Suspense>
               </ErrorBoundary>
             </div>

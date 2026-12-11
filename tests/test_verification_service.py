@@ -176,3 +176,48 @@ def test_verification_endpoint_stale_data_returns_503():
 
     assert resp.status_code == 503
     assert "stale" in resp.json()["detail"].lower()
+
+
+def test_v3_ensemble_supports_all_five_core_equities_and_rejects_tamper(tmp_path):
+    from pathlib import Path
+    import shutil
+    from backend.services.v3_ensemble_service import V3EnsembleService
+
+    svc = V3EnsembleService()
+    for sym in ("TCS.NS", "RELIANCE.NS", "INFY.NS", "HDFCBANK.NS", "ICICIBANK.NS"):
+        assert svc.is_supported(sym) is True
+    assert svc.is_supported("ATHERENERG.NS") is False
+
+    # Copy TCS V3 bundle and corrupt metadata file to test SHA-256 tamper protection
+    src = Path("models_storage_v3/TCS_NS")
+    dst = tmp_path / "TCS_NS"
+    shutil.copytree(src, dst)
+    (dst / "metadata_v3.json").write_text('{"tampered": true}', encoding="utf-8")
+
+    tampered_svc = V3EnsembleService(models_dir=tmp_path)
+    with pytest.raises(ValueError, match="SHA-256 checksum mismatch"):
+        tampered_svc._load_bundle("TCS.NS")
+
+
+def test_multi_model_comparison_works_for_non_reliance_stocks():
+    bars = _generate_bars(start="2026-04-01", periods=160)
+    latest_date = bars["Date"].iloc[-1].date()
+    cache.clear()
+
+    from backend.api.prediction_routes import pred_service as route_pred_svc, verification_service as route_ver_svc
+    with patch.object(route_pred_svc.provider, "fetch_historical_ohlcv", return_value=bars), \
+         patch.object(route_ver_svc.provider, "fetch_historical_ohlcv", return_value=bars), \
+         patch.object(route_ver_svc.prediction_service.provider, "fetch_historical_ohlcv", return_value=bars), \
+         patch("backend.services.prediction_service.market_status_service.get_latest_completed_trading_day", return_value=latest_date), \
+         patch("backend.services.verification_service.market_status_service.get_latest_completed_trading_day", return_value=latest_date), \
+         patch("backend.services.v3_ensemble_service.fetch_macro_bundle", return_value={}):
+        resp = client.get("/api/predictions/INFY.NS/multi-model")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["symbol"] == "INFY.NS"
+    assert data["supported"] is True
+    assert data["v1_next_forecast"]["predicted_close"] > 0
+    assert data["v3_next_forecast"]["predicted_close"] > 0
+    model_ids = {m["id"] for m in data["models_comparison"]}
+    assert {"v3_ensemble", "v1_stationary", "naive_persistence"}.issubset(model_ids)

@@ -1,0 +1,127 @@
+.rb-pill-dock {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.rb-pill-dock.is-compact {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 0;
+  border-radius: 10px;
+}
+
+.rb-pill-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.16s ease, transform 0.12s ease;
+}
+
+.rb-pill-dock.is-compact .rb-pill-btn {
+  padding: 6px 12px;
+  border-radius: 7px;
+}
+
+.rb-pill-btn:hover {
+  color: var(--text-primary);
+}
+
+.rb-pill-btn:active {
+  transform: scale(0.988);
+}
+
+.rb-pill-active-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface-card);
+  border: 1px solid rgba(17, 122, 86, 0.24);
+  box-shadow: 0 2px 10px rgba(17, 122, 86, 0.08);
+  z-index: 0;
+}
+
+.rb-pill-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+}
+
+.rb-pill-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(17, 122, 86, 0.08);
+  color: var(--primary-green);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.rb-pill-btn.is-active .rb-pill-icon {
+  background: var(--primary-green);
+  color: #ffffff;
+}
+
+.rb-pill-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rb-pill-text strong {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.rb-pill-btn.is-active .rb-pill-text strong {
+  color: var(--primary-green);
+}
+
+.rb-pill-text small {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rb-pill-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-tint);
+  border: 1px solid var(--green-border);
+  color: var(--primary-green);
+  font: 700 0.64rem var(--font-mono);
+  flex-shrink: 0;
+}
+
+@media (max-width: 780px) {
+  .rb-pill-dock {
+    grid-template-columns: 1fr;
+  }
+}

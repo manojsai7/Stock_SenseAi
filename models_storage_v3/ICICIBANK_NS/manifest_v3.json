@@ -1,0 +1,32 @@
+{
+  "symbol": "ICICIBANK.NS",
+  "model_id": "stocksense-v3-attentive-ensemble",
+  "feature_version": "v3-macro-stationary-18",
+  "training_cutoff": "2026-10-07",
+  "artifacts": {
+    "nn_model": {
+      "file": "model_v3_attentive.keras",
+      "sha256": "91535acbd3a647bbbc85ede3c883a89786d53a7d2a43229b538a08d8ed369ec6"
+    },
+    "gbdt_model": {
+      "file": "gbdt_v3.pkl",
+      "sha256": "2b43e8ea5c0829bf7e0633760281e2ff0c87300390419a38607a5bdf0e3381f3"
+    },
+    "ridge_model": {
+      "file": "ridge_v3.pkl",
+      "sha256": "4c78f1ce7795615a446d46794ea6fe426f712d912da4e4c908cb44f381b7b58a"
+    },
+    "feature_scaler": {
+      "file": "feature_scaler_v3.pkl",
+      "sha256": "116fc86badba318f0760af17e6a17bb11221ccc32e5907048daa287d33f3138e"
+    },
+    "target_scaler": {
+      "file": "target_scaler_v3.pkl",
+      "sha256": "b9f55a3992538ea5c863e00b909377aeb15d4d9b3428171bd2a2c28c47671008"
+    },
+    "metadata": {
+      "file": "metadata_v3.json",
+      "sha256": "fc48860ab71f594766f67a2b1c935092c423919dc616927816bd0cfe7a1e39e0"
+    }
+  }
+}

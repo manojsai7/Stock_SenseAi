@@ -1,0 +1,32 @@
+{
+  "symbol": "HDFCBANK.NS",
+  "model_id": "stocksense-v3-attentive-ensemble",
+  "feature_version": "v3-macro-stationary-18",
+  "training_cutoff": "2026-10-07",
+  "artifacts": {
+    "nn_model": {
+      "file": "model_v3_attentive.keras",
+      "sha256": "7bc56ebda812b6bfcde1b3f65ad2bd837d14a6f4cd133651958680be74614211"
+    },
+    "gbdt_model": {
+      "file": "gbdt_v3.pkl",
+      "sha256": "bf7b09fb9712d3273cb455ae1320fe488f7b526876b9aaf07feaec331a267a6c"
+    },
+    "ridge_model": {
+      "file": "ridge_v3.pkl",
+      "sha256": "e5c94611114a77e801c5b8ab48789de3a6615c63d52dd345bb2c4b6332b8b166"
+    },
+    "feature_scaler": {
+      "file": "feature_scaler_v3.pkl",
+      "sha256": "f8cb6c1e9beefdcb7e7999ce0ed885b44e31d55a503bd643d8c2dd2ed1273b35"
+    },
+    "target_scaler": {
+      "file": "target_scaler_v3.pkl",
+      "sha256": "feeed1a2ad30ba351fa2ae520a1631a0cc801f41a96e2e4b209463c8782238ad"
+    },
+    "metadata": {
+      "file": "metadata_v3.json",
+      "sha256": "f9958f4238595e33f5a06ac7e1b8ca1be34552a0a74171c2618163fe2eb1ae15"
+    }
+  }
+}

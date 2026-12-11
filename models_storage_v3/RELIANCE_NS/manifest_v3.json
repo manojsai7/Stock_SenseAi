@@ -1,0 +1,32 @@
+{
+  "symbol": "RELIANCE.NS",
+  "model_id": "stocksense-v3-attentive-ensemble",
+  "feature_version": "v3-macro-stationary-18",
+  "training_cutoff": "2026-10-07",
+  "artifacts": {
+    "nn_model": {
+      "file": "model_v3_attentive.keras",
+      "sha256": "f123557abfaea10a03d25e2ed23800312cbefd78fdfd0f2c4b78b649dcbd5a9b"
+    },
+    "gbdt_model": {
+      "file": "gbdt_v3.pkl",
+      "sha256": "350ac06c1e72038468142f7c23d461548a731b1c36a19d8be5aea05d99d74e95"
+    },
+    "ridge_model": {
+      "file": "ridge_v3.pkl",
+      "sha256": "33dd41261e01d99c43fb9c07e62d0744df7524f083de3e84f011a704a752e4e6"
+    },
+    "feature_scaler": {
+      "file": "feature_scaler_v3.pkl",
+      "sha256": "c87eb158a03eda734e270ff467651c6729af046577668d3f8f72311a190dd230"
+    },
+    "target_scaler": {
+      "file": "target_scaler_v3.pkl",
+      "sha256": "f7b73d0d464fc9fb9778ada449228f05e82efb38498d12ba0caf131a7eb9355b"
+    },
+    "metadata": {
+      "file": "metadata_v3.json",
+      "sha256": "879339ba5f63a0a1752f49af965f2a5711963fc2f7f0ecd429857e78c0a9501d"
+    }
+  }
+}

@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { triggerHaptic } from '../lib/haptics';
 import HelpTooltip from './common/HelpTooltip';
+import CountUp from './reactbits/CountUp';
+import ShinyBadge from './reactbits/ShinyBadge';
+import SpotlightCard from './reactbits/SpotlightCard';
 
 const ParticleButton = lazy(() => import('./kokonutui/particle-button'));
 
@@ -20,6 +23,7 @@ export default function ForecastPanel({
   prediction,
   verification = null,
   onRunPrediction,
+  onOpenTrackRecord = null,
   predicting = false,
   error = null,
   onRetry,
@@ -239,42 +243,32 @@ export default function ForecastPanel({
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
             gap: '12px',
-            marginBottom: '18px'
+            marginBottom: '16px'
           }}>
             {/* 1. Predicted Next Session Close */}
-            <div style={{
-              backgroundColor: 'var(--surface-subtle)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '8px',
-              padding: '16px'
-            }}>
+            <SpotlightCard style={{ padding: '16px', backgroundColor: 'var(--surface-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Forecasted Close
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  Forecasted Close (V1 Prod)
                 </span>
-                <HelpTooltip title="Forecasted Close" text="The AI's estimated settlement price for tomorrow's closing bell (15:30 IST)." example="Based on the last 30 completed trading days of price momentum." />
+                <HelpTooltip title="Forecasted Close" text="The production CNN-LSTM estimated settlement price for tomorrow's closing bell (15:30 IST)." example="Based on the last 30 completed trading days of price momentum." />
               </div>
               <div className="tabular-num" style={{
                 fontSize: '1.625rem',
                 fontWeight: 800,
                 color: isUp ? 'var(--primary-green)' : isDown ? 'var(--accent-red)' : 'var(--text-primary)'
               }}>
-                {formatPrice(prediction.predicted_close)}
+                <CountUp value={prediction.predicted_close} prefix={currency} decimals={2} duration={440} />
               </div>
               <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                 Target Session: {prediction.target_date || 'Next Trading Day'}
               </div>
-            </div>
+            </SpotlightCard>
 
             {/* 2. Reference Completed Close */}
-            <div style={{
-              backgroundColor: 'var(--surface-subtle)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '8px',
-              padding: '16px'
-            }}>
+            <SpotlightCard style={{ padding: '16px', backgroundColor: 'var(--surface-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                   Reference Session Close
                 </span>
                 <HelpTooltip title="Reference Session Close" text="The official market closing price from the most recently completed trading day used as the baseline." />
@@ -284,22 +278,17 @@ export default function ForecastPanel({
                 fontWeight: 700,
                 color: 'var(--text-primary)'
               }}>
-                {formatPrice(prediction.last_close)}
+                <CountUp value={prediction.last_close} prefix={currency} decimals={2} duration={440} />
               </div>
               <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                 Session: {prediction.latest_completed_session || prediction.last_observed_date || 'Latest'}
               </div>
-            </div>
+            </SpotlightCard>
 
             {/* 3. Expected Price Movement */}
-            <div style={{
-              backgroundColor: 'var(--surface-subtle)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '8px',
-              padding: '16px'
-            }}>
+            <SpotlightCard style={{ padding: '16px', backgroundColor: 'var(--surface-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                   Expected Price Move
                 </span>
                 <HelpTooltip term="bps" />
@@ -320,26 +309,23 @@ export default function ForecastPanel({
                   ({Math.round(Number(prediction.expected_change_pct || 0) * 100)} bps)
                 </span>
               </div>
-            </div>
+            </SpotlightCard>
 
             {/* 4. Verified Out-of-Time Directional Win Rate & Trust Score */}
-            <div style={{
-              backgroundColor: 'var(--surface-subtle)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '8px',
-              padding: '16px'
-            }}>
+            <SpotlightCard style={{ padding: '16px', backgroundColor: 'var(--surface-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Verified Direction Win Rate
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  Verified Track Record
                 </span>
                 <HelpTooltip term="win_rate" />
               </div>
               {(() => {
                 const legacyAcc = prediction.historical_directional_accuracy ?? prediction.directional_accuracy_benchmark;
-                const verifiedAcc = verification?.supported ? verification?.model_metrics?.directional_accuracy_pct : null;
-                const verifiedN = verification?.sample_count;
-                const trustScore = verification?.reliability_score?.overall_score;
+                const activeMetrics = verification?.v3_model_metrics || verification?.model_metrics;
+                const activeTrust = verification?.v3_reliability_score || verification?.reliability_score;
+                const verifiedAcc = verification?.supported ? activeMetrics?.directional_accuracy_pct : null;
+                const verifiedN = activeMetrics?.sample_count ?? verification?.sample_count;
+                const trustScore = activeTrust?.overall_score;
                 const displayAcc = legacyAcc ?? verifiedAcc;
                 return (
                   <>
@@ -350,31 +336,100 @@ export default function ForecastPanel({
                         ? (displayAcc >= 50 ? 'var(--primary-green)' : 'var(--accent-amber)')
                         : 'var(--text-muted)'
                     }}>
-                      {displayAcc != null ? `${displayAcc}%` : 'N/A'}
+                      {displayAcc != null ? <><CountUp value={displayAcc} decimals={1} duration={440} />%</> : 'N/A'}
                     </div>
                     <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
                       <span>
                         {legacyAcc != null
                           ? 'Historical Chronological Test Set'
                           : verifiedAcc != null
-                            ? `Post-cutoff N=${verifiedN}${trustScore != null ? ` · Trust ${Math.round(trustScore)}/100` : ''}`
+                            ? `${verifiedN}d Unseen · Trust ${trustScore != null ? `${Math.round(trustScore)}/100` : 'Verified'}`
                             : 'Not evaluated on an untouched test set'}
                       </span>
                       {verifiedAcc != null && (
-                        <a
-                          href="#verification-ledger"
-                          onClick={() => triggerHaptic('subtle')}
-                          style={{ color: 'var(--primary-green)', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('tab');
+                            if (onOpenTrackRecord) onOpenTrackRecord();
+                          }}
+                          style={{
+                            border: 0,
+                            background: 'transparent',
+                            padding: 0,
+                            color: 'var(--primary-green)',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            fontSize: '0.72rem',
+                            whiteSpace: 'nowrap',
+                          }}
                         >
-                          Verify ↓
-                        </a>
+                          Proof & Ledger →
+                        </button>
                       )}
                     </div>
                   </>
                 );
               })()}
-            </div>
+            </SpotlightCard>
           </div>
+
+          {/* Multi-Model Consensus Comparison Across All 5 Stocks */}
+          {verification?.v3_next_forecast && (
+            <div className="consensus-strip-box">
+              <div className="consensus-strip-head">
+                <div>
+                  <span className="section-index" style={{ marginBottom: '2px' }}>MULTI-MODEL ENSEMBLE CONSENSUS</span>
+                  <strong>V3 Attentive Ensemble vs Production V1 vs Naive Baseline</strong>
+                </div>
+                <ShinyBadge tone="blue">ALL 5 NSE STOCKS LIVE</ShinyBadge>
+              </div>
+              <div className="consensus-grid-3">
+                <div className="consensus-tile is-v3">
+                  <div className="consensus-tile-top">
+                    <span>StockSense V3 Attentive</span>
+                    <small>19 Macro + Attention</small>
+                  </div>
+                  <div className="consensus-price tabular-num">
+                    {formatPrice(verification.v3_next_forecast.predicted_close)}
+                  </div>
+                  <div className={`consensus-move ${verification.v3_next_forecast.direction === 'BULLISH' ? 'up' : 'down'}`}>
+                    {verification.v3_next_forecast.expected_change >= 0 ? '+' : ''}
+                    {Number(verification.v3_next_forecast.expected_change).toFixed(2)} {currency} ({verification.v3_next_forecast.expected_change_pct >= 0 ? '+' : ''}
+                    {Number(verification.v3_next_forecast.expected_change_pct).toFixed(2)}%) · {verification.v3_next_forecast.direction}
+                  </div>
+                </div>
+
+                <div className="consensus-tile is-v1">
+                  <div className="consensus-tile-top">
+                    <span>Production CNN-LSTM V1</span>
+                    <small>7 Stationary Features</small>
+                  </div>
+                  <div className="consensus-price tabular-num">
+                    {formatPrice(prediction.predicted_close)}
+                  </div>
+                  <div className={`consensus-move ${isUp ? 'up' : isDown ? 'down' : 'flat'}`}>
+                    {Number(prediction.expected_change) >= 0 ? '+' : ''}
+                    {Number(prediction.expected_change).toFixed(2)} {currency} ({Number(prediction.expected_change_pct) >= 0 ? '+' : ''}
+                    {Number(prediction.expected_change_pct).toFixed(2)}%) · {direction}
+                  </div>
+                </div>
+
+                <div className="consensus-tile is-naive">
+                  <div className="consensus-tile-top">
+                    <span>Naive Baseline</span>
+                    <small>Previous Close Ref</small>
+                  </div>
+                  <div className="consensus-price tabular-num">
+                    {formatPrice(prediction.last_close)}
+                  </div>
+                  <div className="consensus-move flat">
+                    +0.00 {currency} (0.00%) · FLAT
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Model Specification Disclosure Strip */}
           <div style={{
