@@ -5,7 +5,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     region: singapore # Closest low-latency region to NSE/BSE Indian markets
-    plan: starter     # Recommended: starter/standard for TensorFlow runtime (512MB-1GB RAM)
+    plan: free        # Zero-cost tier (512MB RAM) with lazy model loading
     healthCheckPath: /api/system/health
     envVars:
       - key: ENVIRONMENT
@@ -14,6 +14,8 @@ services:
         value: Asia/Kolkata
       - key: PREDICTION_PIPELINE_VERSION
         value: stationary-return-v1
+      - key: LAZY_LOAD_MODELS
+        value: "true"
       - key: QUOTE_CACHE_TTL
         value: "20"
       - key: HISTORY_CACHE_TTL
