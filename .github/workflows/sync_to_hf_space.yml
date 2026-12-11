@@ -15,12 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ vars.HF_SPACE_REPO != '' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
     steps:
-      - name: Checkout full history
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Inject Hugging Face Space Gradio SDK metadata and push
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Upload repository to Hugging Face Space via huggingface_hub (Xet/LFS)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
@@ -30,21 +33,48 @@ jobs:
             exit 1
           fi
 
-          git config user.name "StockSense Deploy Bot"
-          git config user.email "actions@users.noreply.github.com"
+          pip install --quiet huggingface_hub
 
           python - << 'EOF'
+          import os
           from pathlib import Path
+          from huggingface_hub import HfApi
+
           readme = Path("README.md")
           content = readme.read_text(encoding="utf-8")
-          frontmatter = "---\ntitle: StockSense AI\nemoji: 📈\ncolorFrom: green\ncolorTo: blue\nsdk: gradio\nsdk_version: 5.12.0\napp_file: app.py\npinned: false\n---\n\n"
+          frontmatter = (
+              "---\n"
+              "title: StockSense AI\n"
+              "emoji: 📈\n"
+              "colorFrom: green\n"
+              "colorTo: blue\n"
+              "sdk: gradio\n"
+              "sdk_version: 5.12.0\n"
+              "app_file: app.py\n"
+              "pinned: false\n"
+              "---\n\n"
+          )
           if not content.startswith("---\n"):
               readme.write_text(frontmatter + content, encoding="utf-8")
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.upload_folder(
+              folder_path=".",
+              repo_id=os.environ["HF_SPACE_REPO"],
+              repo_type="space",
+              commit_message="chore(deploy): sync StockSense AI backend & models to HF Space",
+              ignore_patterns=[
+                  ".git/**",
+                  ".github/**",
+                  "frontend/node_modules/**",
+                  "frontend/dist/**",
+                  "data/sequences/**",
+                  "experiments/eda/**",
+                  "experiments/model_analysis/**",
+                  "StockSense_Step3_Explainability_Patch/**",
+                  "**/__pycache__/**",
+                  "*.pyc",
+              ],
+          )
+          print(f"Successfully synced to https://huggingface.co/spaces/{os.environ['HF_SPACE_REPO']}")
           EOF
-
-          if ! git diff --quiet README.md; then
-            git add README.md
-            git commit -m "chore(deploy): configure HF Spaces Gradio SDK metadata"
-          fi
-
-          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" HEAD:main
