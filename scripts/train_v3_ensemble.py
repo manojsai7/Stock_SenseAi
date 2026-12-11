@@ -317,7 +317,7 @@ def train_and_evaluate_symbol(symbol: str, provider: YahooFinanceProvider) -> Di
         "validation_metrics_pre_cutoff": best_cfg["val_metrics"],
         "untouched_oot_metrics": oot_metrics,
     }
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_path.write_bytes((json.dumps(meta, indent=2) + "\n").encode("utf-8"))
 
     manifest = {
         "symbol": symbol,
@@ -333,7 +333,7 @@ def train_and_evaluate_symbol(symbol: str, provider: YahooFinanceProvider) -> Di
             "metadata": {"file": meta_path.name, "sha256": _sha256(meta_path)},
         },
     }
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    manifest_path.write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
 
     return {"symbol": symbol, "val": best_cfg["val_metrics"], "oot": oot_metrics, "weights": best_cfg["weights"]}
 
