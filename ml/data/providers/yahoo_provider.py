@@ -51,12 +51,22 @@ class YahooFinanceProvider(BaseMarketDataProvider):
                         results = chart.get("result")
                         if results and len(results) > 0:
                             res = results[0]
+                            meta = res.get("meta", {})
                             timestamps = res.get("timestamp", [])
                             indicators = res.get("indicators", {})
                             quotes = indicators.get("quote", [{}])[0]
                             if timestamps and quotes.get("close"):
+                                exchange_tz = meta.get("exchangeTimezoneName") or (
+                                    "Asia/Kolkata" if symbol.strip().upper().endswith((".NS", ".BO")) else None
+                                )
+                                dt_index = pd.to_datetime(timestamps, unit="s", utc=True)
+                                if exchange_tz:
+                                    try:
+                                        dt_index = dt_index.tz_convert(exchange_tz)
+                                    except Exception:
+                                        pass
                                 df = pd.DataFrame({
-                                    "Date": pd.to_datetime(timestamps, unit="s"),
+                                    "Date": dt_index.tz_localize(None).normalize(),
                                     "Open": quotes.get("open"),
                                     "High": quotes.get("high"),
                                     "Low": quotes.get("low"),
@@ -223,6 +233,15 @@ class YahooFinanceProvider(BaseMarketDataProvider):
                     df[col] = pd.to_numeric(df[col], errors="coerce")
 
             df = df.dropna().drop_duplicates(subset=["Date"]).sort_values("Date").reset_index(drop=True)
+            # Filter out corrupt zero/negative price bars to prevent division-by-zero in return features
+            if all(col in df.columns for col in ["Open", "High", "Low", "Close", "Volume"]):
+                valid_mask = (
+                    (df["Open"] > 0) &
+                    (df["Close"] > 0) &
+                    (df["High"] >= df["Low"]) &
+                    (df["Volume"] >= 0)
+                )
+                df = df[valid_mask].reset_index(drop=True)
             # DataFrame attrs survive normal filtering/copy operations and let the
             # prediction service distinguish online retrieval from an offline cache.
             df.attrs["data_source"] = data_source or "Unknown market-data source"

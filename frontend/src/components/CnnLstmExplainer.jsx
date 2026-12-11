@@ -14,6 +14,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import HelpTooltip from './common/HelpTooltip';
+import { triggerHaptic } from '../lib/haptics';
 import './CnnLstmExplainer.css';
 
 const ABLATION_MODELS = {
@@ -100,7 +101,10 @@ export default function CnnLstmExplainer() {
         <button
           type="button"
           className="explainer-toggle-btn"
-          onClick={() => setIsExpanded(!isExpanded)}
+          onClick={() => {
+            triggerHaptic('selection');
+            setIsExpanded(!isExpanded);
+          }}
           aria-expanded={isExpanded}
         >
           <span>{isExpanded ? 'Hide Architecture Breakdown' : 'Explore How CNN-LSTM Works'}</span>
@@ -197,7 +201,10 @@ export default function CnnLstmExplainer() {
                   role="tab"
                   aria-selected={selectedAblation === m.id}
                   className={`ablation-tab-btn ${selectedAblation === m.id ? 'is-active' : ''}`}
-                  onClick={() => setSelectedAblation(m.id)}
+                  onClick={() => {
+                    triggerHaptic('tab');
+                    setSelectedAblation(m.id);
+                  }}
                 >
                   <span className="tab-badge" style={{ backgroundColor: `${m.badgeColor}20`, color: m.badgeColor }}>
                     {m.badge}

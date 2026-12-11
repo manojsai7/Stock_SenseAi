@@ -31,6 +31,7 @@ import {
 import { getForecastAccuracy, getLatestForecast } from '../services/api';
 import HistoricalPredictionExplorer from './HistoricalPredictionExplorer';
 import HelpTooltip from './common/HelpTooltip';
+import { triggerHaptic } from '../lib/haptics';
 import './ForecastAccuracyPanel.css';
 
 export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBacktestLab = null }) {
@@ -141,7 +142,10 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
             role="tab"
             aria-selected={false}
             className="accuracy-view-tab-btn"
-            onClick={() => setActiveView('PROSPECTIVE')}
+            onClick={() => {
+              triggerHaptic('tab');
+              setActiveView('PROSPECTIVE');
+            }}
           >
             <span className="view-tab-dot live-dot" />
             <span className="view-tab-label">Live Track Record</span>
@@ -152,7 +156,10 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
             role="tab"
             aria-selected={true}
             className="accuracy-view-tab-btn active"
-            onClick={() => setActiveView('HISTORICAL')}
+            onClick={() => {
+              triggerHaptic('tab');
+              setActiveView('HISTORICAL');
+            }}
           >
             <span className="view-tab-dot offline-dot" />
             <span className="view-tab-label">Historical Walk-Forward Explorer</span>
@@ -176,7 +183,10 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
             role="tab"
             aria-selected={true}
             className="accuracy-view-tab-btn active"
-            onClick={() => setActiveView('PROSPECTIVE')}
+            onClick={() => {
+              triggerHaptic('tab');
+              setActiveView('PROSPECTIVE');
+            }}
           >
             <span className="view-tab-dot live-dot" />
             <span className="view-tab-label">Live Track Record</span>
@@ -187,7 +197,10 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
             role="tab"
             aria-selected={false}
             className="accuracy-view-tab-btn"
-            onClick={() => setActiveView('HISTORICAL')}
+            onClick={() => {
+              triggerHaptic('tab');
+              setActiveView('HISTORICAL');
+            }}
           >
             <span className="view-tab-dot offline-dot" />
             <span className="view-tab-label">Historical Walk-Forward Explorer</span>
@@ -286,21 +299,30 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
             <button
               type="button"
               className={`accuracy-btn-pill ${limitFilter === null ? 'active' : ''}`}
-              onClick={() => setLimitFilter(null)}
+              onClick={() => {
+                triggerHaptic('selection');
+                setLimitFilter(null);
+              }}
             >
               All Sessions
             </button>
             <button
               type="button"
               className={`accuracy-btn-pill ${limitFilter === 20 ? 'active' : ''}`}
-              onClick={() => setLimitFilter(20)}
+              onClick={() => {
+                triggerHaptic('selection');
+                setLimitFilter(20);
+              }}
             >
               Last 20
             </button>
             <button
               type="button"
               className={`accuracy-btn-pill ${limitFilter === 60 ? 'active' : ''}`}
-              onClick={() => setLimitFilter(60)}
+              onClick={() => {
+                triggerHaptic('selection');
+                setLimitFilter(60);
+              }}
             >
               Last 60
             </button>
@@ -309,7 +331,10 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
           <button
             type="button"
             className="accuracy-refresh-btn"
-            onClick={fetchData}
+            onClick={() => {
+              triggerHaptic('selection');
+              fetchData();
+            }}
             disabled={loading}
             aria-label="Refresh forecast accuracy metrics"
           >
@@ -901,21 +926,30 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBa
               <button
                 type="button"
                 className={`filter-btn ${statusFilter === 'RESOLVED' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('RESOLVED')}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setStatusFilter('RESOLVED');
+                }}
               >
                 Resolved Only
               </button>
               <button
                 type="button"
                 className={`filter-btn ${statusFilter === 'PENDING' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('PENDING')}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setStatusFilter('PENDING');
+                }}
               >
                 Pending
               </button>
               <button
                 type="button"
                 className={`filter-btn ${statusFilter === 'ALL' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('ALL')}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setStatusFilter('ALL');
+                }}
               >
                 All
               </button>

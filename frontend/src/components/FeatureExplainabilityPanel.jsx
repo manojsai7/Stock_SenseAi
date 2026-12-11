@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, AlertCircle, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
 import { getFeatureSensitivity } from '../services/api';
 import HelpTooltip from './common/HelpTooltip';
+import { triggerHaptic } from '../lib/haptics';
 import './FeatureExplainabilityPanel.css';
 
 const FEATURE_LABELS = {
@@ -78,7 +79,10 @@ export default function FeatureExplainabilityPanel({ symbol }) {
         <button
           type="button"
           className="btn-secondary explainability-refresh"
-          onClick={() => loadSensitivity(true)}
+          onClick={() => {
+            triggerHaptic('selection');
+            loadSensitivity(true);
+          }}
           disabled={loading || refreshing}
         >
           <RefreshCw size={14} className={refreshing ? 'explainability-spinning' : ''} />
@@ -89,7 +93,7 @@ export default function FeatureExplainabilityPanel({ symbol }) {
       {error && (
         <div className="explainability-error" role="alert">
           <AlertCircle size={18} />
-          <div><strong>Analysis unavailable</strong><p>{error}</p><button type="button" className="btn-secondary" onClick={() => loadSensitivity(true)} disabled={refreshing}>Try again</button></div>
+          <div><strong>Analysis unavailable</strong><p>{error}</p><button type="button" className="btn-secondary" onClick={() => { triggerHaptic('selection'); loadSensitivity(true); }} disabled={refreshing}>Try again</button></div>
         </div>
       )}
 

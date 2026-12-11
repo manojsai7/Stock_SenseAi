@@ -15,6 +15,7 @@ import {
   getExp06Comparison,
 } from '../services/api';
 import HelpTooltip from './common/HelpTooltip';
+import { triggerHaptic } from '../lib/haptics';
 import './ResearchComparisonPanel.css';
 
 export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
@@ -209,7 +210,10 @@ export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
           <div className="research-tab-group" role="tablist">
             <button
               className={`research-tab ${activeTab === 'overview' ? 'active' : ''}`}
-              onClick={() => setActiveTab('overview')}
+              onClick={() => {
+                triggerHaptic('tab');
+                setActiveTab('overview');
+              }}
               role="tab"
               aria-selected={activeTab === 'overview'}
             >
@@ -217,7 +221,10 @@ export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
             </button>
             <button
               className={`research-tab ${activeTab === 'comparison' ? 'active' : ''}`}
-              onClick={() => setActiveTab('comparison')}
+              onClick={() => {
+                triggerHaptic('tab');
+                setActiveTab('comparison');
+              }}
               role="tab"
               aria-selected={activeTab === 'comparison'}
             >
@@ -225,7 +232,10 @@ export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
             </button>
             <button
               className={`research-tab ${activeTab === 'stream' ? 'active' : ''}`}
-              onClick={() => setActiveTab('stream')}
+              onClick={() => {
+                triggerHaptic('tab');
+                setActiveTab('stream');
+              }}
               role="tab"
               aria-selected={activeTab === 'stream'}
             >
@@ -234,7 +244,10 @@ export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
           </div>
           <button
             className="secondary-button research-refresh-btn"
-            onClick={() => fetchAllData(true)}
+            onClick={() => {
+              triggerHaptic('selection');
+              fetchAllData(true);
+            }}
             disabled={refreshing}
             aria-label="Refresh research evaluation data"
           >

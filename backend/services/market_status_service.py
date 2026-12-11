@@ -31,6 +31,14 @@ class MarketStatusService:
         "2026-11-10",  # Diwali Balipratipada
         "2026-11-24",  # Gurunanak Jayanti
         "2026-12-25",  # Christmas
+        # Fixed early-2027 NSE holidays
+        "2027-01-26",  # Republic Day
+        "2027-03-26",  # Good Friday
+        "2027-04-14",  # Dr. Baba Saheb Ambedkar Jayanti
+        "2027-05-01",  # Maharashtra Day
+        "2027-08-15",  # Independence Day
+        "2027-10-02",  # Mahatma Gandhi Jayanti
+        "2027-12-25",  # Christmas
     }
 
     def __init__(self, tz_name: str = "Asia/Kolkata"):

@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 import pandas as pd
 from backend.services.prediction_service import PredictionService, StaleMarketDataError
 from backend.schemas.prediction import PredictionResponse, ModelMetricsResponse
 from backend.services.explainability_service import explainability_service
+from backend.services.verification_service import verification_service
 
 router = APIRouter(tags=["Predictions & Models"])
 pred_service = PredictionService()
@@ -32,6 +33,28 @@ def get_prediction(symbol: str, pipeline_version: Optional[str] = None):
         raise HTTPException(status_code=503, detail=str(stale))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Prediction error for '{symbol}': {str(e)}")
+
+
+@router.get("/predictions/{symbol}/verification", summary="Verify Previous Predictions & Compute Reliability Score")
+def get_prediction_verification(
+    symbol: str,
+    limit: Optional[int] = Query(45, ge=5, le=180, description="Number of most recent post-cutoff sessions to verify")
+):
+    """
+    Runs strictly causal rolling verification over completed sessions after the model's
+    training cutoff, returning verified predicted-vs-actual closes, Naive comparison,
+    and an auditable 0-100 Reliability & Trust Score.
+    """
+    try:
+        return verification_service.get_verification_ledger(symbol, limit=limit)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except FileNotFoundError as fe:
+        raise HTTPException(status_code=404, detail=str(fe))
+    except StaleMarketDataError as stale:
+        raise HTTPException(status_code=503, detail=str(stale))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Verification error for '{symbol}': {str(e)}")
 
 @router.get("/models", response_model=List[Dict[str, Any]], summary="List Pretrained Model Weights")
 def list_models():

@@ -47,10 +47,10 @@
   --shadow-md: 0 4px 12px rgba(16, 24, 20, 0.06);
   --shadow-lg: 0 12px 28px rgba(16, 24, 20, 0.09);
 
-  /* Fonts */
-  --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: 'Space Grotesk', 'Manrope', sans-serif;
-  --font-mono: 'IBM Plex Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Typography — Trendy Fintech Editorial Pairing */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --chart-1: #117A56;
   --chart-2: #7A8D37;
   --chart-3: #59645D;
@@ -337,7 +337,8 @@ a:focus-visible {
 
 body { background: var(--canvas-bg); }
 button, input { font: inherit; }
-button { -webkit-tap-highlight-color: transparent; }
+button { -webkit-tap-highlight-color: transparent; transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+button:active:not(:disabled) { transform: scale(0.985); }
 ::selection { background: #d7e8dc; color: var(--text-primary); }
 
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip; }
@@ -607,12 +608,42 @@ button { -webkit-tap-highlight-color: transparent; }
   border: 1px solid var(--border-subtle);
   font-size: .76rem;
 }
+.strip-left-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
 .strip-label {
   display: inline-block;
-  margin-right: 8px;
+  margin-right: 4px;
   color: var(--primary-green);
   font: 700 .62rem var(--font-mono);
   letter-spacing: .07em;
+}
+.strip-trust-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--green-tint);
+  border: 1px solid var(--green-border);
+  color: var(--primary-green);
+  font: 700 .67rem var(--font-mono);
+  text-decoration: none;
+  letter-spacing: .02em;
+  transition: transform 0.12s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+.strip-trust-badge:hover {
+  background: #dff3ea;
+  box-shadow: 0 2px 8px rgba(17, 122, 86, 0.12);
+}
+.strip-trust-badge:active,
+.strip-link-btn:active,
+.workspace-tab:active {
+  transform: scale(0.985);
 }
 .strip-actions {
   display: flex;
@@ -632,6 +663,7 @@ button { -webkit-tap-highlight-color: transparent; }
   font-size: .72rem;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .strip-link-btn:hover {
   background: var(--green-tint);

@@ -395,9 +395,11 @@ class PredictionService:
 
     def get_model_metrics(self, symbol: str) -> Dict[str, Any]:
         clean_symbol = symbol.strip().upper()
-        if not model_registry.is_symbol_supported(clean_symbol):
-            # Fallback for display
-            clean_symbol = "TCS.NS"
+        if not model_registry.has_artifacts(clean_symbol):
+            raise FileNotFoundError(
+                f"Historical offline benchmark metrics are not available for '{clean_symbol}'. "
+                f"Trained legacy artifacts exist only for: {', '.join(model_registry.trained_symbols)}"
+            )
         return model_registry.get_metadata(clean_symbol)
 
     def list_models(self) -> List[Dict[str, Any]]:

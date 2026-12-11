@@ -148,7 +148,10 @@ export default function Navbar({
           <button
             className="research-link guide-nav-btn"
             type="button"
-            onClick={onOpenGuide}
+            onClick={() => {
+              triggerHaptic('selection');
+              onOpenGuide();
+            }}
             title="Learn all financial & AI concepts in simple plain English"
             style={{
               display: 'inline-flex',
@@ -168,7 +171,16 @@ export default function Navbar({
             <HelpCircle size={15} />
             <span>Plain English Guide</span>
           </button>
-          <button className="research-link" type="button" onClick={onOpenArchitecture}><BookOpen size={15} /><span>Methodology</span></button>
+          <button
+            className="research-link"
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              onOpenArchitecture();
+            }}
+          >
+            <BookOpen size={15} /><span>Methodology</span>
+          </button>
         </div>
       </div>
 

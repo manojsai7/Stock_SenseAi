@@ -14,8 +14,10 @@ import Navbar from './components/Navbar';
 import StockHeader from './components/StockHeader';
 import ForecastPanel from './components/ForecastPanel';
 import ErrorBoundary from './components/ErrorBoundary';
+import { triggerHaptic } from './lib/haptics';
 
 const StockChart = lazy(() => import('./components/StockChart'));
+const VerificationLedgerPanel = lazy(() => import('./components/VerificationLedgerPanel'));
 const BenchmarkMatrix = lazy(() => import('./components/BenchmarkMatrix'));
 const ArchitectureModal = lazy(() => import('./components/ArchitectureModal'));
 const PlainEnglishGuideModal = lazy(() => import('./components/PlainEnglishGuideModal'));
@@ -31,6 +33,7 @@ import {
   getStockQuote,
   getStockHistory,
   getPrediction,
+  getPredictionVerification,
   getModelMetrics,
 } from './services/api';
 
@@ -38,7 +41,7 @@ const WORKSPACE_TABS = [
   {
     id: 'terminal',
     label: 'Market & Forecast',
-    kicker: 'Live OHLC + Next-Day AI',
+    kicker: 'OHLC + Forecast + Verification',
     icon: ChartIcon,
   },
   {
@@ -73,6 +76,10 @@ export default function App() {
   const [historyData, setHistoryData] = useState([]);
   const [period, setPeriod] = useState('1y');
   const [prediction, setPrediction] = useState(null);
+  const [verificationData, setVerificationData] = useState(null);
+  const [verifyLimit, setVerifyLimit] = useState(45);
+  const [loadingVerification, setLoadingVerification] = useState(true);
+  const [verificationError, setVerificationError] = useState(null);
   const [metricsData, setMetricsData] = useState(null);
   const [loadingInfo, setLoadingInfo] = useState(true);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -84,7 +91,7 @@ export default function App() {
 
   const selectedSymbolRef = useRef(selectedSymbol);
   selectedSymbolRef.current = selectedSymbol;
-  const requestRef = useRef({ info: 0, history: 0, metrics: 0, prediction: 0 });
+  const requestRef = useRef({ info: 0, history: 0, metrics: 0, prediction: 0, verification: 0 });
   const heroRef = useRef(null);
 
   const checkBackendHealth = useCallback(async () => {
@@ -162,6 +169,27 @@ export default function App() {
     }
   }, []);
 
+  const loadVerification = useCallback(async (symbol, limit) => {
+    const request = ++requestRef.current.verification;
+    setLoadingVerification(true);
+    setVerificationError(null);
+    try {
+      const result = await getPredictionVerification(symbol, limit);
+      if (requestRef.current.verification === request && selectedSymbolRef.current === symbol) {
+        setVerificationData(result);
+      }
+    } catch (error) {
+      if (requestRef.current.verification === request && selectedSymbolRef.current === symbol) {
+        setVerificationError(error.message || 'Verification unavailable');
+        setVerificationData(null);
+      }
+    } finally {
+      if (requestRef.current.verification === request && selectedSymbolRef.current === symbol) {
+        setLoadingVerification(false);
+      }
+    }
+  }, []);
+
   const runPrediction = useCallback(async (symbol) => {
     const request = ++requestRef.current.prediction;
     setPredicting(true);
@@ -185,12 +213,24 @@ export default function App() {
   }, []);
 
   const retryAll = useCallback(async () => {
+    triggerHaptic('impact');
     await checkBackendHealth();
     loadStockInfo(selectedSymbol);
     loadStockHistory(selectedSymbol, period);
     loadModelMetrics(selectedSymbol);
     runPrediction(selectedSymbol);
-  }, [checkBackendHealth, loadStockInfo, loadStockHistory, loadModelMetrics, runPrediction, selectedSymbol, period]);
+    loadVerification(selectedSymbol, verifyLimit);
+  }, [
+    checkBackendHealth,
+    loadStockInfo,
+    loadStockHistory,
+    loadModelMetrics,
+    runPrediction,
+    loadVerification,
+    selectedSymbol,
+    period,
+    verifyLimit,
+  ]);
 
   useEffect(() => {
     checkBackendHealth();
@@ -203,6 +243,8 @@ export default function App() {
     setStockQuote(null);
     setMetricsData(null);
     setPrediction(null);
+    setVerificationData(null);
+    setVerificationError(null);
     setForecastError(null);
     setLoadingInfo(true);
     loadStockInfo(selectedSymbol);
@@ -214,6 +256,14 @@ export default function App() {
       requestRef.current.prediction += 1;
     };
   }, [selectedSymbol, loadStockInfo, loadModelMetrics, runPrediction]);
+
+  useEffect(() => {
+    setLoadingVerification(true);
+    loadVerification(selectedSymbol, verifyLimit);
+    return () => {
+      requestRef.current.verification += 1;
+    };
+  }, [selectedSymbol, verifyLimit, loadVerification]);
 
   useEffect(() => {
     setHistoryData([]);
@@ -249,8 +299,10 @@ export default function App() {
       setHistoryData([]);
       setMetricsData(null);
       setPrediction(null);
+      setVerificationData(null);
       setChartError(null);
       setForecastError(null);
+      setVerificationError(null);
       setLoadingInfo(true);
       setLoadingHistory(true);
       setSelectedSymbol(symbol);
@@ -267,6 +319,7 @@ export default function App() {
 
   const latestCandle = historyData.length > 0 ? historyData[historyData.length - 1] : null;
   const prevCandle = historyData.length > 1 ? historyData[historyData.length - 2] : null;
+  const reliabilityObj = verificationData?.reliability_score;
 
   return (
     <div className="app-shell" id="top">
@@ -280,7 +333,7 @@ export default function App() {
       />
 
       <main className="dashboard-main">
-        {/* Global Backend Diagnostic Banner when Render/FastAPI is Suspended or Offline */}
+        {/* Global Backend Diagnostic Banner */}
         {backendStatus === 'offline' && (
           <div className="api-status-banner" role="alert">
             <div className="api-status-banner-copy">
@@ -335,7 +388,10 @@ export default function App() {
                 role="tab"
                 aria-selected={isActive}
                 className={`workspace-tab ${isActive ? 'is-active' : ''}`}
-                onClick={() => setActiveWorkspace(tab.id)}
+                onClick={() => {
+                  triggerHaptic('tab');
+                  setActiveWorkspace(tab.id);
+                }}
               >
                 <span className="workspace-tab-icon">
                   <Icon size={16} />
@@ -349,19 +405,37 @@ export default function App() {
           })}
         </nav>
 
-        {/* WORKSPACE 1: Market & Forecast */}
+        {/* WORKSPACE 1: Market, Forecast & Out-of-Time Verification */}
         {activeWorkspace === 'terminal' && (
           <div className="workspace-panel" role="tabpanel" aria-label="Market and Forecast">
             <div className="workspace-summary-strip">
-              <div>
+              <div className="strip-left-group">
                 <span className="strip-label">ACTIVE PIPELINE</span>
                 <strong>Stationary Return V1 (30-Day Window → Next Close)</strong>
+                {reliabilityObj?.overall_score != null && (
+                  <a
+                    href="#verification-ledger"
+                    onClick={() => triggerHaptic('subtle')}
+                    className="strip-trust-badge"
+                    style={{
+                      color: reliabilityObj.color,
+                      borderColor: `${reliabilityObj.color}40`,
+                      backgroundColor: `${reliabilityObj.color}14`,
+                    }}
+                  >
+                    <ShieldCheck size={12} />
+                    Trust {Math.round(reliabilityObj.overall_score)}/100 ({reliabilityObj.grade})
+                  </a>
+                )}
               </div>
               <div className="strip-actions">
                 <button
                   type="button"
                   className="strip-link-btn"
-                  onClick={() => setActiveWorkspace('explainability')}
+                  onClick={() => {
+                    triggerHaptic('tab');
+                    setActiveWorkspace('explainability');
+                  }}
                 >
                   <Activity size={13} />
                   Inspect Feature Drivers →
@@ -369,10 +443,13 @@ export default function App() {
                 <button
                   type="button"
                   className="strip-link-btn"
-                  onClick={() => setActiveWorkspace('prospective')}
+                  onClick={() => {
+                    triggerHaptic('tab');
+                    setActiveWorkspace('prospective');
+                  }}
                 >
                   <ShieldCheck size={13} />
-                  View Live Accuracy Track Record →
+                  Live Shadow Track Record →
                 </button>
               </div>
             </div>
@@ -409,12 +486,40 @@ export default function App() {
             >
               <ForecastPanel
                 prediction={prediction}
+                verification={verificationData}
                 onRunPrediction={() => runPrediction(selectedSymbol)}
                 predicting={predicting}
                 error={forecastError}
                 onRetry={() => runPrediction(selectedSymbol)}
                 symbol={selectedSymbol}
               />
+            </motion.div>
+
+            <motion.div
+              className="dashboard-section"
+              initial={{ opacity: 0.92, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <ErrorBoundary title="Previous Predicted Results & Reliability Ledger">
+                <Suspense
+                  fallback={
+                    <section className="fintech-card verification-card" role="status" aria-busy="true">
+                      Loading out-of-time prediction verification & reliability score…
+                    </section>
+                  }
+                >
+                  <VerificationLedgerPanel
+                    symbol={selectedSymbol}
+                    verification={verificationData}
+                    loading={loadingVerification}
+                    error={verificationError}
+                    limit={verifyLimit}
+                    onLimitChange={setVerifyLimit}
+                    onRetry={() => loadVerification(selectedSymbol, verifyLimit)}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </motion.div>
           </div>
         )}
@@ -466,7 +571,10 @@ export default function App() {
                 >
                   <ForecastAccuracyPanel
                     symbol={selectedSymbol}
-                    onOpenBacktestLab={() => setActiveWorkspace('backtest')}
+                    onOpenBacktestLab={() => {
+                      triggerHaptic('tab');
+                      setActiveWorkspace('backtest');
+                    }}
                   />
                 </Suspense>
               </ErrorBoundary>

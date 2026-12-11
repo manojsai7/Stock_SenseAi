@@ -18,6 +18,7 @@ const ParticleButton = lazy(() => import('./kokonutui/particle-button'));
 
 export default function ForecastPanel({
   prediction,
+  verification = null,
   onRunPrediction,
   predicting = false,
   error = null,
@@ -321,7 +322,7 @@ export default function ForecastPanel({
               </div>
             </div>
 
-            {/* 4. Directional Accuracy Benchmark */}
+            {/* 4. Verified Out-of-Time Directional Win Rate & Trust Score */}
             <div style={{
               backgroundColor: 'var(--surface-subtle)',
               border: '1px solid var(--border-subtle)',
@@ -330,26 +331,48 @@ export default function ForecastPanel({
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Direction Win Rate
+                  Verified Direction Win Rate
                 </span>
                 <HelpTooltip term="win_rate" />
               </div>
-              <div className="tabular-num" style={{
-                fontSize: prediction.historical_directional_accuracy != null ? '1.625rem' : '1.25rem',
-                fontWeight: 800,
-                color: prediction.historical_directional_accuracy != null ? 'var(--primary-green)' : 'var(--text-muted)'
-              }}>
-                {prediction.historical_directional_accuracy != null
-                  ? `${prediction.historical_directional_accuracy}%`
-                  : prediction.directional_accuracy_benchmark != null
-                  ? `${prediction.directional_accuracy_benchmark}%`
-                  : 'N/A'}
-              </div>
-              <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                {prediction.historical_directional_accuracy != null
-                  ? 'Historical Chronological Test Set'
-                  : 'Not evaluated on an untouched test set'}
-              </div>
+              {(() => {
+                const legacyAcc = prediction.historical_directional_accuracy ?? prediction.directional_accuracy_benchmark;
+                const verifiedAcc = verification?.supported ? verification?.model_metrics?.directional_accuracy_pct : null;
+                const verifiedN = verification?.sample_count;
+                const trustScore = verification?.reliability_score?.overall_score;
+                const displayAcc = legacyAcc ?? verifiedAcc;
+                return (
+                  <>
+                    <div className="tabular-num" style={{
+                      fontSize: displayAcc != null ? '1.625rem' : '1.25rem',
+                      fontWeight: 800,
+                      color: displayAcc != null
+                        ? (displayAcc >= 50 ? 'var(--primary-green)' : 'var(--accent-amber)')
+                        : 'var(--text-muted)'
+                    }}>
+                      {displayAcc != null ? `${displayAcc}%` : 'N/A'}
+                    </div>
+                    <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                      <span>
+                        {legacyAcc != null
+                          ? 'Historical Chronological Test Set'
+                          : verifiedAcc != null
+                            ? `Post-cutoff N=${verifiedN}${trustScore != null ? ` · Trust ${Math.round(trustScore)}/100` : ''}`
+                            : 'Not evaluated on an untouched test set'}
+                      </span>
+                      {verifiedAcc != null && (
+                        <a
+                          href="#verification-ledger"
+                          onClick={() => triggerHaptic('subtle')}
+                          style={{ color: 'var(--primary-green)', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}
+                        >
+                          Verify ↓
+                        </a>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
@@ -385,7 +408,10 @@ export default function ForecastPanel({
               {prediction.recent_input_candles?.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setShowCandles(!showCandles)}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setShowCandles(!showCandles);
+                  }}
                   className="btn-secondary"
                   style={{ padding: '3px 8px', fontSize: '0.71875rem' }}
                 >

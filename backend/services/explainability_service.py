@@ -91,8 +91,32 @@ class ExplainabilityService:
         scaled_features = feature_scaler.transform(window_df)
         baseline_tensor = np.expand_dims(scaled_features, axis=0)
         validate_sequence_tensor(baseline_tensor, expected_window=30)
-        baseline_scaled_return = model.predict(baseline_tensor, verbose=0)
-        baseline_return = float(target_scaler.inverse_transform(baseline_scaled_return)[0])
+
+        # Build batched tensor [baseline, perturb_0, ..., perturb_6] -> (8, 30, 7)
+        perturbed_batches = [scaled_features]
+        for index in range(len(STATIONARY_FEATURE_COLUMNS)):
+            perturbed_features = np.array(scaled_features, copy=True)
+            # StandardScaler's zero is the training-mean reference. Neutralize this
+            # feature across all 30 steps, preserving the other six feature channels.
+            perturbed_features[:, index] = 0.0
+            perturbed_batches.append(perturbed_features)
+
+        batch_tensor = np.stack(perturbed_batches, axis=0).astype(np.float32)
+        validate_sequence_tensor(batch_tensor, expected_window=30)
+        batch_preds = np.asarray(model.predict(batch_tensor, verbose=0), dtype=float).reshape(-1)
+
+        if len(batch_preds) == len(perturbed_batches):
+            all_returns = target_scaler.inverse_transform(batch_preds.reshape(-1, 1))
+        else:
+            # Safe fallback for test doubles that return scalar per predict() call
+            all_returns = np.array([
+                float(target_scaler.inverse_transform(
+                    model.predict(np.expand_dims(seq, axis=0), verbose=0)
+                )[0])
+                for seq in perturbed_batches
+            ], dtype=float)
+
+        baseline_return = float(all_returns[0])
         if not np.isfinite(baseline_return):
             raise RuntimeError("The deployed model returned a non-finite baseline prediction; sensitivity is unavailable.")
 
@@ -101,14 +125,7 @@ class ExplainabilityService:
         sensitivities: List[Dict[str, Any]] = []
 
         for index, feature_name in enumerate(STATIONARY_FEATURE_COLUMNS):
-            perturbed_features = np.array(scaled_features, copy=True)
-            # StandardScaler's zero is the training-mean reference. Neutralize this
-            # feature across all 30 steps, preserving the other six feature channels.
-            perturbed_features[:, index] = 0.0
-            perturbed_tensor = np.expand_dims(perturbed_features, axis=0)
-            validate_sequence_tensor(perturbed_tensor, expected_window=30)
-            perturbed_scaled_return = model.predict(perturbed_tensor, verbose=0)
-            perturbed_return = float(target_scaler.inverse_transform(perturbed_scaled_return)[0])
+            perturbed_return = float(all_returns[index + 1])
             if not np.isfinite(perturbed_return):
                 raise RuntimeError(f"Non-finite sensitivity prediction for feature '{feature_name}'.")
 

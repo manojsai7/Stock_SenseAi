@@ -100,6 +100,11 @@ export async function getPrediction(symbol, pipelineVersion = 'stationary-return
   return apiFetch(`${API_BASE}/predictions/${encodeURIComponent(symbol)}/latest${queryParam}`, `Inference not available for ${symbol}`);
 }
 
+export async function getPredictionVerification(symbol, limit = 45) {
+  const params = limit ? `?limit=${encodeURIComponent(limit)}` : '';
+  return apiFetch(`${API_BASE}/predictions/${encodeURIComponent(symbol)}/verification${params}`, `Prediction verification unavailable for ${symbol}`);
+}
+
 export async function getModelMetrics(symbol) {
   return apiFetch(`${API_BASE}/models/${encodeURIComponent(symbol)}/metrics`, `Evaluation metrics not available for ${symbol}`);
 }
