@@ -13,7 +13,7 @@ on:
 jobs:
   sync-hf-space:
     runs-on: ubuntu-latest
-    if: ${{ secrets.HF_TOKEN != '' && vars.HF_SPACE_REPO != '' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ vars.HF_SPACE_REPO != '' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
     steps:
       - name: Checkout full history
         uses: actions/checkout@v4
@@ -25,6 +25,11 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
         run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "Error: HF_TOKEN repository secret is missing."
+            exit 1
+          fi
+
           git config user.name "StockSense Deploy Bot"
           git config user.email "actions@users.noreply.github.com"
 
@@ -39,7 +44,7 @@ jobs:
 
           if ! git diff --quiet README.md; then
             git add README.md
-            git commit -m "chore(deploy): configure HF Spaces Docker SDK metadata"
+            git commit -m "chore(deploy): configure HF Spaces Gradio SDK metadata"
           fi
 
           git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" HEAD:main
