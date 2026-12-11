@@ -1,5 +1,5 @@
 """
-Hugging Face Spaces (Gradio SDK, Free CPU Basic 16 GB RAM) Entrypoint.
+Hugging Face Spaces (Gradio SDK) Entrypoint.
 Mounts a lightweight Gradio research console onto the full StockSense AI FastAPI backend
 so both the HF Space UI (/) and all REST API routes (/api/*) run on port 7860 at zero cost.
 """
@@ -13,8 +13,20 @@ os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
 os.environ.setdefault("KERAS_HOME", "/tmp/.keras")
 os.environ.setdefault("PREDICTION_PIPELINE_VERSION", "stationary-return-v1")
 os.environ.setdefault("ENVIRONMENT", "production")
-# Disable Gradio 5 Node.js SSR subprocess so Uvicorn owns port 7860 cleanly without Exit code 3
+# Disable Gradio 5 Node.js SSR subprocess so Uvicorn owns port 7860 cleanly
 os.environ["GRADIO_SSR_MODE"] = "False"
+
+try:
+    import spaces  # Must be imported before gradio on Hugging Face ZeroGPU Spaces
+except ImportError:
+    spaces = None
+
+import gradio as gr
+import uvicorn
+
+from backend.main import app as fastapi_app
+from backend.services.market_status_service import market_status_service
+from backend.services.prediction_service import PredictionService
 
 
 def _ensure_hf_lfs_hydrated() -> None:
@@ -52,25 +64,15 @@ def _ensure_hf_lfs_hydrated() -> None:
                             repo_type="space",
                             filename=rel_path,
                             local_dir=str(project_root),
-                            local_dir_use_symlinks=False,
                         )
                 except Exception as exc:
                     print(f"[HF-HYDRATE] Notice for {artifact.name}: {exc}")
 
 
-_ensure_hf_lfs_hydrated()
-
-import gradio as gr
-import uvicorn
-
-from backend.main import app as fastapi_app
-from backend.services.market_status_service import market_status_service
-from backend.services.prediction_service import PredictionService
-
 pred_service = PredictionService()
 
 
-def quick_forecast(symbol: str) -> str:
+def _run_quick_forecast(symbol: str) -> str:
     try:
         res = pred_service.get_prediction(symbol, pipeline_version="stationary-return-v1")
         return (
@@ -82,6 +84,9 @@ def quick_forecast(symbol: str) -> str:
         )
     except Exception as exc:
         return f"Forecast notice for {symbol}: {exc}"
+
+
+quick_forecast = spaces.GPU(_run_quick_forecast) if spaces is not None else _run_quick_forecast
 
 
 with gr.Blocks(title="StockSense AI — ML Research Backend") as demo:
@@ -112,5 +117,6 @@ app = gr.mount_gradio_app(fastapi_app, demo, path="/")
 
 
 if __name__ == "__main__":
+    _ensure_hf_lfs_hydrated()
     port = int(os.getenv("GRADIO_SERVER_PORT", "7860"))
     uvicorn.run(app, host="0.0.0.0", port=port, reload=False)
