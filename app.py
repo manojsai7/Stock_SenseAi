@@ -5,6 +5,7 @@ so both the HF Space UI (/) and all REST API routes (/api/*) run on port 7860 at
 """
 
 import os
+from pathlib import Path
 
 # Keep runtime caches inside writable /tmp on sandboxed Spaces containers
 os.environ.setdefault("XDG_CACHE_HOME", "/tmp/.cache")
@@ -12,12 +13,57 @@ os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
 os.environ.setdefault("KERAS_HOME", "/tmp/.keras")
 os.environ.setdefault("PREDICTION_PIPELINE_VERSION", "stationary-return-v1")
 os.environ.setdefault("ENVIRONMENT", "production")
+# Disable Gradio 5 Node.js SSR subprocess so Uvicorn owns port 7860 cleanly without Exit code 3
+os.environ["GRADIO_SSR_MODE"] = "False"
+
+
+def _ensure_hf_lfs_hydrated() -> None:
+    """
+    In Hugging Face Spaces fast-rebuilds, Xet/LFS-tracked binaries (.keras, .pkl) can
+    occasionally remain as ~130-byte pointer stubs. Hydrate any stub via huggingface_hub
+    before ModelRegistry validates SHA-256 checksums.
+    """
+    space_id = os.getenv("SPACE_ID")
+    if not space_id:
+        return
+    try:
+        from huggingface_hub import hf_hub_download
+    except Exception:
+        return
+
+    project_root = Path(__file__).resolve().parent
+    for folder in ("models_storage", "models_storage_stationary", "models_storage_v2"):
+        target_dir = project_root / folder
+        if not target_dir.exists():
+            continue
+        for artifact in target_dir.rglob("*"):
+            if artifact.is_file() and artifact.suffix in {".keras", ".pkl"}:
+                try:
+                    size = artifact.stat().st_size
+                    is_stub = size < 512
+                    if not is_stub and size < 2048:
+                        head = artifact.read_bytes()[:32]
+                        is_stub = head.startswith(b"version https://git-lfs")
+                    if is_stub:
+                        rel_path = artifact.relative_to(project_root).as_posix()
+                        artifact.unlink(missing_ok=True)
+                        hf_hub_download(
+                            repo_id=space_id,
+                            repo_type="space",
+                            filename=rel_path,
+                            local_dir=str(project_root),
+                            local_dir_use_symlinks=False,
+                        )
+                except Exception as exc:
+                    print(f"[HF-HYDRATE] Notice for {artifact.name}: {exc}")
+
+
+_ensure_hf_lfs_hydrated()
 
 import gradio as gr
 import uvicorn
 
 from backend.main import app as fastapi_app
-from backend.core.config import settings
 from backend.services.market_status_service import market_status_service
 from backend.services.prediction_service import PredictionService
 
