@@ -16,7 +16,8 @@ export default function Navbar({
   onSelectSymbol,
   onOpenArchitecture,
   onOpenGuide,
-  marketStatus = 'CLOSED'
+  marketStatus = 'CLOSED',
+  backendStatus = 'checking',
 }) {
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -92,6 +93,25 @@ export default function Navbar({
           <span className={`market-light ${marketStatus === 'OPEN' ? 'is-open' : ''}`} />
           <span>{marketStatus.replaceAll('_', ' ')}</span>
           <span className="market-zone">NSE · IST</span>
+          <span
+            className={`backend-pill ${
+              backendStatus === 'healthy'
+                ? 'is-online'
+                : backendStatus === 'offline'
+                  ? 'is-offline'
+                  : 'is-checking'
+            }`}
+            title={
+              backendStatus === 'healthy'
+                ? 'FastAPI ML backend connected'
+                : backendStatus === 'offline'
+                  ? 'Backend API unreachable or suspended'
+                  : 'Checking backend connection'
+            }
+          >
+            <i />
+            {backendStatus === 'healthy' ? 'API LIVE' : backendStatus === 'offline' ? 'API OFFLINE' : 'CONNECTING'}
+          </span>
         </div>
 
         <div className="header-actions">

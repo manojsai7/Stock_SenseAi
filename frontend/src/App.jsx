@@ -1,10 +1,20 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { animate, createScope } from 'animejs';
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  BrainCircuit,
+  CandlestickChart as ChartIcon,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
 import Navbar from './components/Navbar';
 import StockHeader from './components/StockHeader';
 import ForecastPanel from './components/ForecastPanel';
 import ErrorBoundary from './components/ErrorBoundary';
+
 const StockChart = lazy(() => import('./components/StockChart'));
 const BenchmarkMatrix = lazy(() => import('./components/BenchmarkMatrix'));
 const ArchitectureModal = lazy(() => import('./components/ArchitectureModal'));
@@ -13,7 +23,10 @@ const CnnLstmExplainer = lazy(() => import('./components/CnnLstmExplainer'));
 const FeatureExplainabilityPanel = lazy(() => import('./components/FeatureExplainabilityPanel'));
 const ResearchComparisonPanel = lazy(() => import('./components/ResearchComparisonPanel'));
 const ForecastAccuracyPanel = lazy(() => import('./components/ForecastAccuracyPanel'));
+const HistoricalPredictionExplorer = lazy(() => import('./components/HistoricalPredictionExplorer'));
+
 import {
+  getSystemHealth,
   getStockInfo,
   getStockQuote,
   getStockHistory,
@@ -21,8 +34,40 @@ import {
   getModelMetrics,
 } from './services/api';
 
+const WORKSPACE_TABS = [
+  {
+    id: 'terminal',
+    label: 'Market & Forecast',
+    kicker: 'Live OHLC + Next-Day AI',
+    icon: ChartIcon,
+  },
+  {
+    id: 'explainability',
+    label: 'Explainability & Model',
+    kicker: 'Feature Drivers + CNN-LSTM',
+    icon: BrainCircuit,
+  },
+  {
+    id: 'prospective',
+    label: 'Prospective Track Record',
+    kicker: 'Pre-Session Shadow Scoring',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'backtest',
+    label: 'Offline Backtest Lab',
+    kicker: 'Walk-Forward + Legacy Splits',
+    icon: BarChart3,
+  },
+];
+
 export default function App() {
   const [selectedSymbol, setSelectedSymbol] = useState('TCS.NS');
+  const [activeWorkspace, setActiveWorkspace] = useState('terminal');
+  const [backendStatus, setBackendStatus] = useState('checking'); // 'checking' | 'healthy' | 'offline'
+  const [backendIssue, setBackendIssue] = useState(null);
+  const [healthMarketStatus, setHealthMarketStatus] = useState(null);
+
   const [stockInfo, setStockInfo] = useState(null);
   const [stockQuote, setStockQuote] = useState(null);
   const [historyData, setHistoryData] = useState([]);
@@ -41,6 +86,24 @@ export default function App() {
   selectedSymbolRef.current = selectedSymbol;
   const requestRef = useRef({ info: 0, history: 0, metrics: 0, prediction: 0 });
   const heroRef = useRef(null);
+
+  const checkBackendHealth = useCallback(async () => {
+    setBackendStatus((prev) => (prev === 'healthy' ? 'healthy' : 'checking'));
+    try {
+      const health = await getSystemHealth();
+      setBackendStatus('healthy');
+      setBackendIssue(null);
+      if (health?.market_status) setHealthMarketStatus(health.market_status);
+      return true;
+    } catch (err) {
+      setBackendStatus('offline');
+      setBackendIssue({
+        message: err?.message || 'Backend API is currently unreachable.',
+        suspended: Boolean(err?.isBackendSuspended),
+      });
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -75,7 +138,9 @@ export default function App() {
     setChartError(null);
     try {
       const response = await getStockHistory(symbol, selectedPeriod);
-      if (requestRef.current.history === request && selectedSymbolRef.current === symbol) setHistoryData(response.data || []);
+      if (requestRef.current.history === request && selectedSymbolRef.current === symbol) {
+        setHistoryData(response.data || []);
+      }
     } catch (error) {
       if (requestRef.current.history === request && selectedSymbolRef.current === symbol) {
         setChartError(error.message || 'Failed to load historical price series');
@@ -102,7 +167,6 @@ export default function App() {
     setPredicting(true);
     setForecastError(null);
     try {
-      // Keep the live endpoint and pipeline query stable.
       const result = await getPrediction(symbol, 'stationary-return-v1');
       if (requestRef.current.prediction === request && selectedSymbolRef.current === symbol) {
         setPrediction(result);
@@ -119,6 +183,20 @@ export default function App() {
       if (requestRef.current.prediction === request && selectedSymbolRef.current === symbol) setPredicting(false);
     }
   }, []);
+
+  const retryAll = useCallback(async () => {
+    await checkBackendHealth();
+    loadStockInfo(selectedSymbol);
+    loadStockHistory(selectedSymbol, period);
+    loadModelMetrics(selectedSymbol);
+    runPrediction(selectedSymbol);
+  }, [checkBackendHealth, loadStockInfo, loadStockHistory, loadModelMetrics, runPrediction, selectedSymbol, period]);
+
+  useEffect(() => {
+    checkBackendHealth();
+    const healthTimer = setInterval(checkBackendHealth, 45_000);
+    return () => clearInterval(healthTimer);
+  }, [checkBackendHealth]);
 
   useEffect(() => {
     setStockInfo(null);
@@ -187,6 +265,9 @@ export default function App() {
     setPeriod(nextPeriod);
   };
 
+  const latestCandle = historyData.length > 0 ? historyData[historyData.length - 1] : null;
+  const prevCandle = historyData.length > 1 ? historyData[historyData.length - 2] : null;
+
   return (
     <div className="app-shell" id="top">
       <Navbar
@@ -194,10 +275,36 @@ export default function App() {
         onSelectSymbol={handleSelectSymbol}
         onOpenArchitecture={() => setIsArchitectureOpen(true)}
         onOpenGuide={() => setIsGuideOpen(true)}
-        marketStatus={stockQuote?.market_status || 'UNKNOWN'}
+        marketStatus={stockQuote?.market_status || healthMarketStatus || 'UNKNOWN'}
+        backendStatus={backendStatus}
       />
 
       <main className="dashboard-main">
+        {/* Global Backend Diagnostic Banner when Render/FastAPI is Suspended or Offline */}
+        {backendStatus === 'offline' && (
+          <div className="api-status-banner" role="alert">
+            <div className="api-status-banner-copy">
+              <AlertTriangle size={18} />
+              <div>
+                <strong>
+                  {backendIssue?.suspended
+                    ? 'Backend Host Suspended (HTTP 503)'
+                    : 'Backend API Connection Offline'}
+                </strong>
+                <p>
+                  {backendIssue?.message ||
+                    'Unable to reach the FastAPI ML backend. Live quotes, candlestick charts, and model forecasts require an active API server.'}
+                </p>
+              </div>
+            </div>
+            <button type="button" className="btn-secondary" onClick={retryAll}>
+              <RefreshCw size={14} />
+              <span>Retry All Feeds</span>
+            </button>
+          </div>
+        )}
+
+        {/* Persistent Equity Context Hero */}
         <motion.div
           ref={heroRef}
           className="dashboard-section"
@@ -206,76 +313,231 @@ export default function App() {
           transition={{ duration: 0.34, ease: 'easeOut' }}
           key={`hero-${selectedSymbol}`}
         >
-          <StockHeader info={stockInfo} quote={stockQuote} loading={loadingInfo && !stockQuote} />
-        </motion.div>
-
-        <motion.div className="dashboard-section" initial={{ opacity: 1, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.04 }}>
-          <Suspense fallback={<section className="fintech-card chart-card chart-state" aria-busy="true" role="status">Preparing OHLC chart…</section>}>
-            <StockChart
-              historyData={historyData}
-              period={period}
-              onPeriodChange={handlePeriodChange}
-              loading={loadingHistory}
-              error={chartError}
-              onRetry={() => loadStockHistory(selectedSymbol, period)}
-            />
-          </Suspense>
-        </motion.div>
-
-        <motion.div className="dashboard-section" initial={{ opacity: 1, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.08 }}>
-          <ForecastPanel
-            prediction={prediction}
-            onRunPrediction={() => runPrediction(selectedSymbol)}
-            predicting={predicting}
-            error={forecastError}
-            onRetry={() => runPrediction(selectedSymbol)}
+          <StockHeader
+            info={stockInfo}
+            quote={stockQuote}
+            latestCandle={latestCandle}
+            prevCandle={prevCandle}
             symbol={selectedSymbol}
+            loading={loadingInfo && !stockQuote && !latestCandle}
           />
         </motion.div>
 
-        <motion.div className="dashboard-section" initial={{ opacity: 1, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
-          <ErrorBoundary title="Feature Sensitivity Analysis">
-            <Suspense fallback={<section className="fintech-card explainability-card" role="status" aria-busy="true">Preparing feature sensitivity analysis…</section>}>
-              <FeatureExplainabilityPanel symbol={selectedSymbol} />
-            </Suspense>
-          </ErrorBoundary>
-        </motion.div>
+        {/* Structured Workspace Navigation */}
+        <nav className="workspace-nav" aria-label="Research Terminal Workspaces" role="tablist">
+          {WORKSPACE_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeWorkspace === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`workspace-tab ${isActive ? 'is-active' : ''}`}
+                onClick={() => setActiveWorkspace(tab.id)}
+              >
+                <span className="workspace-tab-icon">
+                  <Icon size={16} />
+                </span>
+                <span className="workspace-tab-copy">
+                  <strong>{tab.label}</strong>
+                  <small>{tab.kicker}</small>
+                </span>
+              </button>
+            );
+          })}
+        </nav>
 
-        <motion.div className="dashboard-section" initial={{ opacity: 1, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.105 }}>
-          <ErrorBoundary title="Neural Architecture & Ablation Visualizer">
-            <Suspense fallback={<section className="fintech-card cnn-lstm-explainer-card" role="status" aria-busy="true">Loading neural architecture visualizer…</section>}>
-              <CnnLstmExplainer />
-            </Suspense>
-          </ErrorBoundary>
-        </motion.div>
+        {/* WORKSPACE 1: Market & Forecast */}
+        {activeWorkspace === 'terminal' && (
+          <div className="workspace-panel" role="tabpanel" aria-label="Market and Forecast">
+            <div className="workspace-summary-strip">
+              <div>
+                <span className="strip-label">ACTIVE PIPELINE</span>
+                <strong>Stationary Return V1 (30-Day Window → Next Close)</strong>
+              </div>
+              <div className="strip-actions">
+                <button
+                  type="button"
+                  className="strip-link-btn"
+                  onClick={() => setActiveWorkspace('explainability')}
+                >
+                  <Activity size={13} />
+                  Inspect Feature Drivers →
+                </button>
+                <button
+                  type="button"
+                  className="strip-link-btn"
+                  onClick={() => setActiveWorkspace('prospective')}
+                >
+                  <ShieldCheck size={13} />
+                  View Live Accuracy Track Record →
+                </button>
+              </div>
+            </div>
 
-        <motion.div className="dashboard-section" initial={{ opacity: 1, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.11 }}>
-          <ErrorBoundary title="Prospective Research Model Comparison">
-            <Suspense fallback={<section className="fintech-card research-panel-card" role="status" aria-busy="true">Loading prospective model comparison…</section>}>
-              <ResearchComparisonPanel symbol={selectedSymbol} />
-            </Suspense>
-          </ErrorBoundary>
-        </motion.div>
+            <motion.div
+              className="dashboard-section"
+              initial={{ opacity: 0.92, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+            >
+              <Suspense
+                fallback={
+                  <section className="fintech-card chart-card chart-state" aria-busy="true" role="status">
+                    Preparing OHLC chart…
+                  </section>
+                }
+              >
+                <StockChart
+                  historyData={historyData}
+                  period={period}
+                  onPeriodChange={handlePeriodChange}
+                  loading={loadingHistory}
+                  error={chartError}
+                  onRetry={() => loadStockHistory(selectedSymbol, period)}
+                />
+              </Suspense>
+            </motion.div>
 
-        <motion.div className="dashboard-section" initial={{ opacity: 1, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.115 }}>
-          <ErrorBoundary title="Forecast Accuracy & Track Record">
-            <Suspense fallback={<section className="fintech-card forecast-accuracy-card" role="status" aria-busy="true">Loading forecast accuracy & track record…</section>}>
-              <ForecastAccuracyPanel symbol={selectedSymbol} />
-            </Suspense>
-          </ErrorBoundary>
-        </motion.div>
+            <motion.div
+              className="dashboard-section"
+              initial={{ opacity: 0.92, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28 }}
+            >
+              <ForecastPanel
+                prediction={prediction}
+                onRunPrediction={() => runPrediction(selectedSymbol)}
+                predicting={predicting}
+                error={forecastError}
+                onRetry={() => runPrediction(selectedSymbol)}
+                symbol={selectedSymbol}
+              />
+            </motion.div>
+          </div>
+        )}
 
-        <motion.div className="dashboard-section" initial={{ opacity: 1, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.12 }}>
+        {/* WORKSPACE 2: Explainability & Model Anatomy */}
+        {activeWorkspace === 'explainability' && (
+          <div className="workspace-panel" role="tabpanel" aria-label="Explainability and Model Anatomy">
+            <div className="dashboard-section">
+              <ErrorBoundary title="Feature Sensitivity Analysis">
+                <Suspense
+                  fallback={
+                    <section className="fintech-card explainability-card" role="status" aria-busy="true">
+                      Preparing feature sensitivity analysis…
+                    </section>
+                  }
+                >
+                  <FeatureExplainabilityPanel symbol={selectedSymbol} />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
 
-          <Suspense fallback={metricsData ? <div className="benchmark-loading" role="status">Loading historical evaluation…</div> : null}>
-            <BenchmarkMatrix metricsData={metricsData} symbol={selectedSymbol} />
-          </Suspense>
-        </motion.div>
+            <div className="dashboard-section">
+              <ErrorBoundary title="Neural Architecture & Ablation Visualizer">
+                <Suspense
+                  fallback={
+                    <section className="fintech-card cnn-lstm-explainer-card" role="status" aria-busy="true">
+                      Loading neural architecture visualizer…
+                    </section>
+                  }
+                >
+                  <CnnLstmExplainer />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+          </div>
+        )}
+
+        {/* WORKSPACE 3: Live Prospective Evaluation & Shadow Tracking */}
+        {activeWorkspace === 'prospective' && (
+          <div className="workspace-panel" role="tabpanel" aria-label="Prospective Track Record">
+            <div className="dashboard-section">
+              <ErrorBoundary title="Forecast Accuracy & Track Record">
+                <Suspense
+                  fallback={
+                    <section className="fintech-card forecast-accuracy-card" role="status" aria-busy="true">
+                      Loading forecast accuracy & track record…
+                    </section>
+                  }
+                >
+                  <ForecastAccuracyPanel
+                    symbol={selectedSymbol}
+                    onOpenBacktestLab={() => setActiveWorkspace('backtest')}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+
+            {selectedSymbol.trim().toUpperCase() === 'RELIANCE.NS' && (
+              <div className="dashboard-section">
+                <ErrorBoundary title="Prospective Research Model Comparison">
+                  <Suspense
+                    fallback={
+                      <section className="fintech-card research-panel-card" role="status" aria-busy="true">
+                        Loading prospective model comparison…
+                      </section>
+                    }
+                  >
+                    <ResearchComparisonPanel symbol={selectedSymbol} />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* WORKSPACE 4: Offline Backtest Lab */}
+        {activeWorkspace === 'backtest' && (
+          <div className="workspace-panel" role="tabpanel" aria-label="Offline Backtest Lab">
+            <div className="dashboard-section">
+              <ErrorBoundary title="Historical Walk-Forward Explorer">
+                <Suspense
+                  fallback={
+                    <section className="fintech-card" style={{ padding: '24px' }} role="status" aria-busy="true">
+                      Loading historical walk-forward predictions…
+                    </section>
+                  }
+                >
+                  <section className="fintech-card" style={{ padding: '24px' }}>
+                    <HistoricalPredictionExplorer symbol={selectedSymbol} />
+                  </section>
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+
+            <div className="dashboard-section">
+              <ErrorBoundary title="Legacy 6-Feature Held-Out Benchmark">
+                <Suspense
+                  fallback={
+                    metricsData ? (
+                      <div className="benchmark-loading" role="status">
+                        Loading historical evaluation…
+                      </div>
+                    ) : null
+                  }
+                >
+                  <BenchmarkMatrix metricsData={metricsData} symbol={selectedSymbol} />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+          </div>
+        )}
       </main>
 
       <footer className="site-footer">
-        <div><strong>StockSense AI</strong><span>Academic market research · {new Date().getFullYear()}</span></div>
-        <div><span>FastAPI research service</span><span>Yahoo Finance market feed</span><span>CNN–LSTM models</span></div>
+        <div>
+          <strong>StockSense AI</strong>
+          <span>Academic market research · {new Date().getFullYear()}</span>
+        </div>
+        <div>
+          <span>FastAPI research service</span>
+          <span>Yahoo Finance market feed</span>
+          <span>CNN–LSTM & GRU models</span>
+        </div>
       </footer>
 
       <Suspense fallback={null}>

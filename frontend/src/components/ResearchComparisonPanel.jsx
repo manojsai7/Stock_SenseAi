@@ -66,7 +66,7 @@ export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
     fetchAllData();
   }, [fetchAllData]);
 
-    // Real-time prospective chart trajectory from verified API response
+  // Real-time prospective chart trajectory from verified API response
   const chartData = useMemo(() => {
     if (!challenger || !challenger.latest_completed_close) return [];
     const baseClose = challenger.latest_completed_close;
@@ -509,12 +509,12 @@ export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
           <div style={{ width: '100%', height: 320, marginTop: 16 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 30, left: 10, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" />
-                <XAxis dataKey="session" stroke="#888888" fontSize={11} />
-                <YAxis domain={['auto', 'auto']} stroke="#888888" fontSize={11} tickFormatter={(v) => `₹${v}`} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4EAE6" />
+                <XAxis dataKey="session" stroke="#59645D" fontSize={11} />
+                <YAxis domain={['auto', 'auto']} stroke="#59645D" fontSize={11} tickFormatter={(v) => `₹${v}`} />
                 <Tooltip
                   formatter={(value, name) => [`₹${Number(value).toFixed(2)}`, name]}
-                  contentStyle={{ backgroundColor: '#1a1f2c', borderColor: '#2e374a', borderRadius: 8 }}
+                  contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#D7DFDB', borderRadius: 8, color: '#151C18' }}
                 />
                 <Legend verticalAlign="top" height={36} />
                 <Line
@@ -616,8 +616,8 @@ export default function ResearchComparisonPanel({ symbol = 'RELIANCE.NS' }) {
                     <td className="mono-num">{challenger?.latest_completed_input_date || 'Current'}</td>
                     <td className="mono-num">₹{challenger?.latest_completed_close?.toFixed(2)}</td>
                     <td>
-                      <span className="mono-num">₹{(challenger?.latest_completed_close * 1.0003).toFixed(2)}</span>{' '}
-                      <span className="dir-pill dir-up">UP</span>
+                      <span className="mono-num">—</span>{' '}
+                      <span className="dir-pill dir-flat">NOT LOGGED</span>
                     </td>
                     <td>
                       <span className="mono-num v2-text">₹{challenger?.predicted_next_session_close?.toFixed(2)}</span>{' '}

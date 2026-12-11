@@ -22,25 +22,47 @@ function DataStatus({ status, source }) {
   return <span className={`data-status ${className}`}><i />{label}{source ? ` · ${source}` : ''}</span>;
 }
 
-export default function StockHeader({ info, quote, loading = false }) {
-  if (loading && !info && !quote) {
+export default function StockHeader({ info, quote, latestCandle, prevCandle, symbol: propSymbol, loading = false }) {
+  if (loading && !info && !quote && !latestCandle) {
     return <section className="stock-overview fintech-card" aria-label="Loading selected equity" aria-busy="true">
       <div className="hero-copy"><span className="section-index">SELECTED EQUITY</span><div className="skeleton-shimmer hero-skeleton-title" /><div className="skeleton-shimmer hero-skeleton-price" /></div>
       <div className="hero-stats">{[1, 2, 3, 4].map((key) => <div className="skeleton-shimmer hero-skeleton-stat" key={key} />)}</div>
     </section>;
   }
 
-  const symbol = quote?.symbol || info?.symbol || 'NSE EQUITY';
+  const symbol = quote?.symbol || info?.symbol || propSymbol || 'NSE EQUITY';
   const displaySymbol = quote?.display_symbol || symbol.replace(/\.NS$/i, '');
   const name = info?.name || displaySymbol;
-  const isPositive = Number(quote?.change) >= 0;
-  const changeAvailable = quote?.change !== null && quote?.change !== undefined;
+
+  const hasLivePrice = quote?.price !== null && quote?.price !== undefined;
+  const effectivePrice = hasLivePrice ? quote.price : (info?.current_price ?? latestCandle?.close ?? null);
+  const effectivePrevClose = quote?.previous_close ?? info?.previous_close ?? prevCandle?.close ?? null;
+  const computedChange = quote?.change !== null && quote?.change !== undefined && hasLivePrice
+    ? Number(quote.change)
+    : (effectivePrice !== null && effectivePrevClose !== null ? Number(effectivePrice) - Number(effectivePrevClose) : null);
+  const computedChangePct = quote?.change_pct !== null && quote?.change_pct !== undefined && hasLivePrice
+    ? Number(quote.change_pct)
+    : (computedChange !== null && effectivePrevClose ? (computedChange / Number(effectivePrevClose)) * 100 : null);
+
+  const isPositive = Number(computedChange) >= 0;
+  const changeAvailable = computedChange !== null && computedChange !== undefined && Number.isFinite(Number(computedChange));
   const updated = quote?.last_updated || quote?.timestamp;
   const timeLabel = updated ? new Date(updated).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : null;
-  const dayRange = quote?.day_low !== null && quote?.day_low !== undefined && quote?.day_high !== null && quote?.day_high !== undefined
-    ? `${price(quote.day_low)} — ${price(quote.day_high)}` : '—';
+
+  const dayLow = quote?.day_low ?? latestCandle?.low ?? null;
+  const dayHigh = quote?.day_high ?? latestCandle?.high ?? null;
+  const dayRange = dayLow !== null && dayLow !== undefined && dayHigh !== null && dayHigh !== undefined
+    ? `${price(dayLow)} — ${price(dayHigh)}` : '—';
+  const effectiveVolume = (quote?.volume && quote.volume > 0) ? quote.volume : (latestCandle?.volume ?? null);
   const range52 = info?.fifty_two_week_low && info?.fifty_two_week_high
     ? `${price(info.fifty_two_week_low)} — ${price(info.fifty_two_week_high)}` : '—';
+
+  const effectiveStatus = hasLivePrice
+    ? quote?.data_status
+    : (latestCandle?.close ? 'FALLBACK' : quote?.data_status);
+  const effectiveSource = hasLivePrice
+    ? quote?.source
+    : (latestCandle?.date ? `Last completed close (${latestCandle.date})` : quote?.source);
 
   return (
     <section className="stock-overview fintech-card" aria-labelledby="stock-title">
@@ -52,16 +74,16 @@ export default function StockHeader({ info, quote, loading = false }) {
         </div>
         <p className="stock-company">{name}</p>
         <div className="hero-price-row">
-          <strong className="hero-price tabular-num">{quote ? price(quote.price) : '—'}</strong>
+          <strong className="hero-price tabular-num">{effectivePrice !== null ? price(effectivePrice) : '—'}</strong>
           {changeAvailable && <span className={`hero-change ${isPositive ? 'is-positive' : 'is-negative'}`}>
             {isPositive ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
-            {isPositive ? '+' : ''}{Number(quote.change).toFixed(2)} ({isPositive ? '+' : ''}{Number(quote.change_pct).toFixed(2)}%)
+            {isPositive ? '+' : ''}{Number(computedChange).toFixed(2)} ({isPositive ? '+' : ''}{Number(computedChangePct || 0).toFixed(2)}%)
           </span>}
         </div>
         <div className="hero-source-line">
-          <DataStatus status={quote?.data_status} source={quote?.source} />
-          {timeLabel && <span className="quote-time"><Clock size={13} /> Updated {timeLabel} IST</span>}
-          {!quote && <span className="quote-time">Quote unavailable · retrying automatically</span>}
+          <DataStatus status={effectiveStatus} source={effectiveSource} />
+          {hasLivePrice && timeLabel && <span className="quote-time"><Clock size={13} /> Updated {timeLabel} IST</span>}
+          {!hasLivePrice && !latestCandle && <span className="quote-time">Live quote unavailable · waiting for backend feed</span>}
         </div>
       </div>
 
@@ -78,7 +100,7 @@ export default function StockHeader({ info, quote, loading = false }) {
             VOLUME
             <HelpTooltip title="Daily Share Volume" text="Total number of shares bought and sold today across the National Stock Exchange (NSE)." />
           </dt>
-          <dd className="tabular-num">{volume(quote?.volume)}</dd>
+          <dd className="tabular-num">{volume(effectiveVolume)}</dd>
         </div>
         <div className="hero-stat">
           <dt>

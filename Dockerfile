@@ -21,10 +21,13 @@ FROM python:3.11-slim AS runtime
 # Python environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8000 \
+    PORT=7860 \
     HOST=0.0.0.0 \
     ENVIRONMENT=production \
-    TF_CPP_MIN_LOG_LEVEL=2
+    TF_CPP_MIN_LOG_LEVEL=2 \
+    XDG_CACHE_HOME=/tmp/.cache \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    KERAS_HOME=/tmp/.keras
 
 WORKDIR /app
 
@@ -47,17 +50,22 @@ COPY models_storage_v2/ ./models_storage_v2/
 COPY experiments/ ./experiments/
 COPY data/ ./data/
 COPY research/ ./research/
+COPY scripts/ ./scripts/
 
 
 # Copy compiled frontend from Stage 1
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
-# Expose port (default 8000, platforms like Render/Railway inject $PORT)
-EXPOSE 8000
+# Ensure non-root runtime UID (e.g. Hugging Face Spaces UID 1000) can write runtime caches & logs
+RUN mkdir -p /app/data/live /tmp/.cache /tmp/matplotlib /tmp/.keras && \
+    chmod -R a+rwX /app/data /app/research /tmp/.cache /tmp/matplotlib /tmp/.keras
+
+# Expose port (7860 for Hugging Face Spaces, override via $PORT on Render/Railway/local)
+EXPOSE 7860
 
 # Container Healthcheck (polls local /api/system/health)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8000}/api/system/health || exit 1
+    CMD curl -f http://localhost:${PORT:-7860}/api/system/health || exit 1
 
 # Start Uvicorn process listening on 0.0.0.0 and dynamic $PORT
-CMD ["sh", "-c", "exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

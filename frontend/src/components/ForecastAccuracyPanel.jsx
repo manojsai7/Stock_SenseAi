@@ -33,7 +33,7 @@ import HistoricalPredictionExplorer from './HistoricalPredictionExplorer';
 import HelpTooltip from './common/HelpTooltip';
 import './ForecastAccuracyPanel.css';
 
-export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
+export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS', onOpenBacktestLab = null }) {
   const [activeView, setActiveView] = useState('PROSPECTIVE'); // 'PROSPECTIVE' | 'HISTORICAL'
   const [data, setData] = useState(null);
   const [latestForecast, setLatestForecast] = useState(null);
@@ -47,12 +47,14 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
   const [showGuide, setShowGuide] = useState(false);
   const [showHistorical, setShowHistorical] = useState(false);
 
-  // Automatically surface the rich 552-record Historical Walk-Forward Explorer for non-Reliance stocks
+  // Only auto-switch internally to HISTORICAL when rendered standalone (without Workspace Tab 4)
   useEffect(() => {
-    if (symbol.trim().toUpperCase() !== 'RELIANCE.NS') {
+    if (!onOpenBacktestLab && symbol.trim().toUpperCase() !== 'RELIANCE.NS') {
       setActiveView('HISTORICAL');
+    } else if (onOpenBacktestLab) {
+      setActiveView('PROSPECTIVE');
     }
-  }, [symbol]);
+  }, [symbol, onOpenBacktestLab]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -167,6 +169,7 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
   if (data && !data.supported) {
     return (
       <section className="fintech-card forecast-accuracy-card" id="forecast-accuracy-section" aria-labelledby="accuracy-heading">
+        {!onOpenBacktestLab && (
         <div className="accuracy-view-tabs" role="tablist" aria-label="Forecast Accuracy View Selector">
           <button
             type="button"
@@ -191,6 +194,7 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
             <span className="view-tab-badge highlight">Offline Development</span>
           </button>
         </div>
+        )}
 
         <div className="accuracy-header">
           <div>
@@ -216,10 +220,10 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
             <button
               type="button"
               className="accuracy-btn-pill active"
-              onClick={() => setActiveView('HISTORICAL')}
-              style={{ padding: '8px 18px', fontSize: '0.85rem' }}
+              onClick={() => (onOpenBacktestLab ? onOpenBacktestLab() : setActiveView('HISTORICAL'))}
+              style={{ padding: '8px 18px', fontSize: '0.82rem', border: '1px solid var(--green-border)' }}
             >
-              🔬 Switch to Historical Walk-Forward Explorer for {symbol}
+              Open Historical Backtest Lab for {symbol} →
             </button>
           </div>
         </div>
@@ -238,7 +242,8 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
 
   return (
     <section className="fintech-card forecast-accuracy-card" id="forecast-accuracy-section" aria-labelledby="accuracy-heading">
-      {/* Top-Level View Selector */}
+      {/* Top-Level View Selector (only when rendered standalone without workspace tabs) */}
+      {!onOpenBacktestLab && (
       <div className="accuracy-view-tabs" role="tablist" aria-label="Forecast Accuracy View Selector">
         <button
           type="button"
@@ -263,6 +268,7 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
           <span className="view-tab-badge highlight">Offline Development</span>
         </button>
       </div>
+      )}
 
       {/* Header */}
       <div className="accuracy-header">
@@ -442,10 +448,17 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
               </div>
             </div>
           </div>
-        ) : (
+        ) : latestForecastLoading ? (
           <div className="hero-loading-state">
             <RotateCw size={16} className="accuracy-spinning" />
             <span>Retrieving synchronized multi-model next-session forecasts…</span>
+          </div>
+        ) : (
+          <div className="hero-stale-banner">
+            <AlertTriangle size={16} />
+            <span>
+              <strong>Synchronized forecast unavailable:</strong> Unable to load live next-session predictions from the backend service.
+            </span>
           </div>
         )}
       </div>
@@ -817,11 +830,11 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
           <div className="accuracy-chart-container" style={{ width: '100%', height: 320 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.4} />
-                <XAxis dataKey="target_date" stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4EAE6" />
+                <XAxis dataKey="target_date" stroke="#59645D" tick={{ fontSize: 11 }} />
                 <YAxis
                   domain={['auto', 'auto']}
-                  stroke="#94a3b8"
+                  stroke="#59645D"
                   tick={{ fontSize: 11 }}
                   tickFormatter={(val) => `₹${val}`}
                 />
@@ -830,9 +843,9 @@ export default function ForecastAccuracyPanel({ symbol = 'RELIANCE.NS' }) {
                   type="monotone"
                   dataKey="actual_close"
                   name="Actual Market Close"
-                  stroke="#10b981"
+                  stroke="#117A56"
                   strokeWidth={2.8}
-                  dot={{ r: 5, fill: '#10b981', strokeWidth: 1.5, stroke: '#0f172a' }}
+                  dot={{ r: 5, fill: '#117A56', strokeWidth: 1.5, stroke: '#FFFFFF' }}
                   activeDot={{ r: 7 }}
                 />
                 <Line

@@ -480,11 +480,11 @@ export default function HistoricalPredictionExplorer({ symbol = 'RELIANCE.NS' })
           <div className="historical-chart-container" style={{ width: '100%', height: 340 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.35} />
-                <XAxis dataKey="target_date" stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4EAE6" />
+                <XAxis dataKey="target_date" stroke="#59645D" tick={{ fontSize: 11 }} />
                 <YAxis
                   domain={['auto', 'auto']}
-                  stroke="#94a3b8"
+                  stroke="#59645D"
                   tick={{ fontSize: 11 }}
                   tickFormatter={(val) => `₹${val}`}
                 />
@@ -537,14 +537,15 @@ export default function HistoricalPredictionExplorer({ symbol = 'RELIANCE.NS' })
           <div style={{ width: '100%', height: 200, marginTop: 12 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={residualHistogram} margin={{ top: 10, right: 20, left: 10, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
-                <XAxis dataKey="range" stroke="#94a3b8" tick={{ fontSize: 10 }} interval={0} angle={-25} textAnchor="end" />
-                <YAxis stroke="#94a3b8" tick={{ fontSize: 10 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4EAE6" />
+                <XAxis dataKey="range" stroke="#59645D" tick={{ fontSize: 10 }} interval={0} angle={-25} textAnchor="end" />
+                <YAxis stroke="#59645D" tick={{ fontSize: 10 }} />
                 <Tooltip
                   formatter={(val) => [`${val} sessions`, 'Count']}
                   labelFormatter={(lbl) => `Residual Range: ${lbl}`}
+                  contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#D7DFDB', borderRadius: 8, color: '#151C18' }}
                 />
-                <Bar dataKey="count" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="#0284C7" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

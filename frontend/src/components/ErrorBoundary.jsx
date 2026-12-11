@@ -26,31 +26,19 @@ export default class ErrorBoundary extends React.Component {
       }
       return (
         <section className="fintech-card" style={{ padding: '24px', textAlign: 'center', margin: '16px 0' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#f59e0b', marginBottom: '12px' }}>
-            <AlertTriangle size={32} />
+          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-amber)', marginBottom: '12px' }}>
+            <AlertTriangle size={28} />
           </div>
-          <h3 style={{ color: '#f8fafc', fontSize: '1.1rem', margin: '0 0 8px' }}>
+          <h3 style={{ color: 'var(--text-primary)', fontSize: '1.05rem', fontWeight: 700, margin: '0 0 8px' }}>
             {this.props.title || 'Component Display Error'}
           </h3>
-          <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 16px', maxWidth: '480px', marginLeft: 'auto', marginRight: 'auto' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0 0 16px', maxWidth: '480px', marginLeft: 'auto', marginRight: 'auto' }}>
             {this.state.error?.message || 'An unexpected rendering error occurred in this module.'}
           </p>
           <button
             type="button"
             onClick={this.handleReset}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              background: '#0ea5e9',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-            }}
+            className="btn-primary"
           >
             <RotateCw size={13} />
             <span>Reload Module</span>

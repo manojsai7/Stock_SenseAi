@@ -1,0 +1,45 @@
+name: Sync to Hugging Face Spaces
+
+on:
+  push:
+    branches:
+      - master
+  workflow_run:
+    workflows: ["Daily Prospective Shadow Evaluation"]
+    types:
+      - completed
+  workflow_dispatch:
+
+jobs:
+  sync-hf-space:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.HF_TOKEN != '' && vars.HF_SPACE_REPO != '' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Inject Hugging Face Space Docker metadata and push
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
+        run: |
+          git config user.name "StockSense Deploy Bot"
+          git config user.email "actions@users.noreply.github.com"
+
+          python - << 'EOF'
+          from pathlib import Path
+          readme = Path("README.md")
+          content = readme.read_text(encoding="utf-8")
+          frontmatter = "---\ntitle: StockSense AI\nemoji: 📈\ncolorFrom: green\ncolorTo: blue\nsdk: docker\napp_port: 7860\npinned: false\n---\n\n"
+          if not content.startswith("---\n"):
+              readme.write_text(frontmatter + content, encoding="utf-8")
+          EOF
+
+          if ! git diff --quiet README.md; then
+            git add README.md
+            git commit -m "chore(deploy): configure HF Spaces Docker SDK metadata"
+          fi
+
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" HEAD:main
