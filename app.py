@@ -66,5 +66,5 @@ app = gr.mount_gradio_app(fastapi_app, demo, path="/")
 
 
 if __name__ == "__main__":
-    port = int(os.getenv("PORT", "7860"))
+    port = int(os.getenv("GRADIO_SERVER_PORT", "7860"))
     uvicorn.run(app, host="0.0.0.0", port=port, reload=False)
