@@ -16,7 +16,7 @@ export default function PriceChart({rows,theme}) {
     const chart=createChart(root,{autoSize:true,layout:{background:{type:ColorType.Solid,color:'transparent'},textColor:color('soft'),fontSize:11},
       grid:{vertLines:{visible:false},horzLines:{color:color('line')}},
       rightPriceScale:{borderVisible:false,scaleMargins:{top:.09,bottom:.23}},
-      timeScale:{borderVisible:false},handleScroll:{vertTouchDrag:false}})
+      timeScale:{borderVisible:false,minBarSpacing:.03,fixLeftEdge:true,fixRightEdge:true},handleScroll:{vertTouchDrag:false}})
     const start=new Date(rows.at(-1).date)
     if(range==='1W')start.setUTCDate(start.getUTCDate()-7)
     else start.setUTCMonth(start.getUTCMonth()-({'1M':1,'3M':3,'6M':6,'1Y':12,'5Y':60}[range]))
@@ -40,7 +40,7 @@ export default function PriceChart({rows,theme}) {
     <div className="segments"><button aria-pressed={!line} onClick={()=>setLine(false)}>Candles</button><button aria-pressed={line} onClick={()=>setLine(true)}>Line</button></div></div>
     <div className="legend"><button aria-pressed={average} onClick={()=>setAverage(!average)}>━ MA20</button>{day(d.date)} · O {d.open} · H {d.high} · L {d.low} · C {money(d.close)} · Vol {d.volume.toLocaleString('en-IN')}</div>
     <div ref={ref} className="plot"/>
-    <a className="attribution" href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView</a>
+    <a className="attribution" href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Lightweight Charts™ © TradingView, Inc.</a>
   </>
 }
 

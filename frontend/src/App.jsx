@@ -45,11 +45,11 @@ function Forecast({state,example,open,retry}) {
     {f && <>
       <small>{archived?'Saved estimate · ':''}{day(f.target_date)}</small>
       <div className="number">{money(f.predicted_close)}</div>
-      <strong className={tone(f.expected_change)}>{f.expected_change>0?'+':''}{money(f.expected_change)} ({pct(f.expected_change_pct)})</strong>
+      <strong className={tone(f.expected_change)}>{f.expected_change>0?'+':f.expected_change<0?'−':''}{money(Math.abs(f.expected_change))} ({pct(f.expected_change_pct)})</strong>
       <div className="row"><span>{day(f.latest_completed_session)} close</span>{money(f.last_close)}</div>
       <div className="row"><span>Mean absolute error</span>{money(f.metrics.mae)}</div>
       <div className="row"><span>Previous-close error</span>{money(f.baseline_mae)}</div>
-      <p>Over {f.test_count} test sessions, the model had {f.metrics.mae<f.baseline_mae?'lower':'higher or equal'} average error than carrying forward the last close.</p>
+      <p>Across {f.test_count} test sessions, the model missed by {money(Math.abs(f.metrics.mae-f.baseline_mae))} {f.metrics.mae<f.baseline_mae?'less':'more'} on average than simply using the last close.</p>
       {Math.abs(f.expected_change)<f.metrics.mae && <p className="caution">The estimated move is smaller than the model’s average error.</p>}
       {f.out_of_range && <p className="caution">Recent prices extend beyond the training range.</p>}
       <button className="action" onClick={open}>Inspect backtest <ArrowUpRight/></button>
@@ -95,7 +95,7 @@ export default function App(){
         <div className="between headline">
           <div><div className="eyebrow">NSE &nbsp; / &nbsp; {code} &nbsp; · &nbsp; INR</div>
           <h1>{names[code]} <button aria-label="Toggle favorite" aria-pressed={watch.includes(code)} onClick={()=>setWatch(watch.includes(code)?watch.filter(k=>k!==code):[...watch,code])}><Star/></button></h1></div>
-          <div className="status"><span>{chart.data&&!chart.error?'Market '+history.market_status.toLowerCase():'Saved data'}</span><button className="icon" aria-label="Refresh data" onClick={retry}><RefreshCw/></button></div>
+          <div className="status"><span>{chart.data&&!chart.error?'Market '+history.market_status.toLowerCase().replace('_',' '):history?'Saved data':'Connecting'}</span><button className="icon" aria-label="Refresh data" onClick={retry}><RefreshCw/></button></div>
         </div>
         {(chart.error||chart.waking||history?.stale||!chart.data)&&<div className="notice" role="status">{chart.error||(chart.waking?'Backend starting · retrying…':chart.pending?'Updating market data…':'Source delayed.')} {last&&'Showing saved prices through '+day(last.date)+'.'} <button onClick={retry}>Retry</button></div>}
         {tab==='Market'?<>

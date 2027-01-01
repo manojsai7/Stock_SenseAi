@@ -21,7 +21,7 @@ export function useResource(path, refresh=0, poll=false) {
   const [state, set] = useState({})
   useEffect(()=>{
     if (!path) return
-    let disposed=false, timer, active, running=false
+    let disposed=false, timer, active, running=false, resume
     async function load(){
       if (running || disposed || document.hidden) return
       running=true
@@ -32,6 +32,10 @@ export function useResource(path, refresh=0, poll=false) {
       for(let attempt=0; !disposed; attempt++){
         active=new AbortController()
         const remaining=90000-(Date.now()-start)
+        if(remaining<=0){
+          set({path,...prev,error:'Connection interrupted. Try again.'})
+          break
+        }
         const timeout=setTimeout(()=>active.abort(),Math.min(18000,remaining))
         try {
           const r=await fetch(base+path,{signal:active.signal})
@@ -53,7 +57,7 @@ export function useResource(path, refresh=0, poll=false) {
             break
           }
           set({path,...prev,pending:true,waking:true})
-          await new Promise(resolve=>{timer=setTimeout(resolve,Math.min(1000*2**attempt,12000,left))})
+          await new Promise(resolve=>{resume=resolve;timer=setTimeout(resolve,Math.min(1000*2**attempt,12000,left))})
         } finally {clearTimeout(timeout)}
       }
       running=false
@@ -62,7 +66,7 @@ export function useResource(path, refresh=0, poll=false) {
     const visible=()=>{if (!document.hidden && (poll || !cache.has(path))) load()}
     document.addEventListener('visibilitychange',visible)
     load()
-    return ()=>{disposed=true;active?.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',visible)}
+    return ()=>{disposed=true;active?.abort();clearTimeout(timer);resume?.();document.removeEventListener('visibilitychange',visible)}
   },[path,refresh,poll])
   return state.path===path?state:{...cache.get(path),pending:!!path}
 }
