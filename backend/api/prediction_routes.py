@@ -7,6 +7,7 @@ from backend.schemas.prediction import PredictionResponse, ModelMetricsResponse
 from backend.services.explainability_service import explainability_service
 from backend.services.verification_service import verification_service
 from backend.services import price_service as price
+from backend.services import price_records
 from fastapi.responses import JSONResponse
 from typing import Literal
 
@@ -47,7 +48,12 @@ def get_prediction(symbol: str, pipeline_version: Optional[str] = None):
         raise HTTPException(status_code=500, detail=f"Prediction error for '{symbol}': {str(e)}")
 
 
-@router.get("/predictions/{symbol}/verification", summary="Verify Previous Predictions & Compute Reliability Score")
+@router.get("/predictions/{symbol}/records", summary="Pre-session price forecasts and their observed outcomes")
+def prospective_records(symbol: str, inputs: bool = False):
+    return price_records.history(symbol.upper(), inputs)
+
+
+@router.get("/predictions/{symbol}/verification", summary="Historical evaluation by pipeline")
 def get_prediction_verification(
     symbol: str,
     pipeline_version: Optional[Literal["cnn-lstm-price-v1", "stationary-return-v1"]] = None,

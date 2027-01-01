@@ -10,6 +10,20 @@ index = json.loads((root/"frontend/public/demo/index.json").read_text())
 assert sorted(index)==sorted(symbols)
 for ticker in symbols:
     sym=ticker+".NS"
+    issued, settled = set(), set()
+    for line in (root/"data/price_records"/(sym+".jsonl")).read_text().splitlines():
+        row=json.loads(line)
+        assert row["symbol"]==sym
+        day=row["target_date"]
+        if row["event"]=="issued":
+            assert day not in issued and len(row["inputs"])==30 and "actual" not in row
+            assert row["latest_completed_session"]==row["inputs"][-1]["Date"]<day
+            issued.add(day)
+        else:
+            assert row["event"]=="settled" and day in issued and day not in settled
+            assert row["observed_date"]==day and row["actual"]>0
+            settled.add(day)
+    assert issued
     for study in ["current","paper"]:
         if ticker=="ATHERENERG" and study=="paper":
             continue

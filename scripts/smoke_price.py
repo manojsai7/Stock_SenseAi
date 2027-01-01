@@ -21,12 +21,23 @@ def check(s):
     assert pred["target_date"]>pred["latest_completed_session"]
     assert pred["last_close"]==next(r["close"] for r in data["data"] if r["date"]==pred["latest_completed_session"])
     report=get("/models/"+s+"/metrics"+version)
+    book=get("/predictions/"+s+"/records?inputs=true")
+    assert book["scope"]=="prospective" and book["symbol"]==s
+    assert book["model_hash"]==pred["model_hash"]==report["model_hash"]
+    assert book["records"] and all(len(r["inputs"])==30 for r in book["records"])
+    assert len({r["target_date"] for r in book["records"]})==len(book["records"])
+    assert book["summary"]["count"]==sum(r["status"]=="settled" and r["current_model"] for r in book["records"])
+    for r in book["records"]:
+        if r["status"]!="settled":
+            assert "actual" not in r and "absolute_error" not in r
+        if r["target_date"]==pred["target_date"] and r["current_model"]:
+            assert r["predicted_close"]==pred["predicted_close"]
     assert report["metrics"]["CNN-LSTM"]==pred["metrics"]
     assert report["ledger"][-5:]==get("/predictions/"+s+"/verification"+version+"&limit=5")["ledger"]
     if s!="ATHERENERG.NS":
         study=get("/models/"+s+"/metrics"+version+"&study=paper")
         assert study["end"]<"2025-01-01"
-    print(s,pred["target_date"],pred["predicted_close"],pred["data_status"],flush=True)
+    print(s,pred["target_date"],pred["predicted_close"],pred["data_status"],book["summary"],flush=True)
 
 
 assert get("/system/health")["status"]=="healthy"

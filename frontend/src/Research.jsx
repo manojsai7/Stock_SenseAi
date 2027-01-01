@@ -30,6 +30,26 @@ function Plot({data,theme,loss=false}){
   return <div className="plot" ref={ref}>{failed?'Chart unavailable. Use the downloaded report.':''}</div>
 }
 
+function BacktestRows({report}){
+  const [filter,setFilter]=useState('All')
+  const rows=report.ledger.map(r=>{
+    const predicted=r['CNN-LSTM'], baseline=r['Previous close']
+    const error=Math.abs(predicted-r.actual), naive=Math.abs(baseline-r.actual)
+    return {...r,predicted,baseline,error,naive,hit:Math.sign(predicted-baseline)===Math.sign(r.actual-baseline)}
+  })
+  const shown=rows.filter(r=>filter==='All'||(filter==='Wrong direction'?!r.hit:r.error>r.naive))
+  const model=report.metrics['CNN-LSTM']
+  return <section>
+    <h2>Prediction history</h2>
+    <p>Over {rows.length} test sessions the direction matched on {rows.filter(r=>r.hit).length} days ({model.direction.toFixed(1)}%). The model beat the previous close on absolute error on {rows.filter(r=>r.error<r.naive).length} days.</p>
+    <div className="tools"><div className="segments">{['All','Wrong direction','Worse than baseline'].map(k=><button key={k} onClick={()=>setFilter(k)} aria-pressed={filter===k}>{k}</button>)}</div><small>{shown.length} sessions</small></div>
+    <div className="scroll"><table><thead><tr>{['Session','Actual','CNN-LSTM','Absolute error','Direction','Previous close','Baseline error'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <tbody>{shown.reverse().map(r=><tr key={r.date}><td>{day(r.date)}</td><td>{money(r.actual)}</td><td>{money(r.predicted)}</td><td>{money(r.error)}</td><td className={r.hit?'positive':'negative'}>{r.hit?'Hit':'Miss'}</td><td>{money(r.baseline)}</td><td>{money(r.naive)}</td></tr>)}</tbody>
+    </table></div>
+    <small>Scores use unrounded values. A flat forecast only matches an unchanged close.</small>
+  </section>
+}
+
 function Archive({symbol,revision}){
   const v=useResource('/predictions/'+symbol+'/multi-model',revision)
   const gru=useResource(symbol==='RELIANCE.NS'?'/research/challenger-prediction/'+symbol:null,revision)
@@ -65,8 +85,7 @@ export default function Research({symbol,tab,theme,revision,retry}){
       <small>{r.split[2]} held-out sessions · {day(r.test_start)} – {day(r.end)} · Historical simulation</small>
       {tab==='Backtest'&&<>
         <section><h2>Actual vs predicted close</h2><p>Each estimate uses only the preceding 30 sessions. These results were reconstructed after training, not logged live.</p><Plot data={r.ledger} theme={theme}/></section>
-        <section><h2>Prediction history</h2><div className="scroll"><table><thead><tr><th>Session</th><th>Actual</th><th>CNN-LSTM</th><th>Absolute error</th><th>Previous close</th></tr></thead>
-        <tbody>{[...r.ledger].reverse().map(v=><tr key={v.date}><td>{day(v.date)}</td><td>{money(v.actual)}</td><td>{money(v['CNN-LSTM'])}</td><td>{money(Math.abs(v.actual-v['CNN-LSTM']))}</td><td>{money(v['Previous close'])}</td></tr>)}</tbody></table></div></section>
+        <BacktestRows key={study} report={r}/>
       </>}
       {tab==='Compare'&&<>
         <section><h2>Same stock, same test dates</h2><p>Lower errors are better. Direction measures how often the sign of the move matched. A flat forecast only matches an unchanged price.</p>

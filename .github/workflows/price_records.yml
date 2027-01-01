@@ -1,0 +1,50 @@
+name: Record price forecasts
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/price_records.yml
+      - scripts/record_price.py
+      - backend/services/price_records.py
+  schedule:
+    # 16:40 and 19:40 IST. The recorder checks completed sessions and holidays.
+    - cron: '10 11,14 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: price-records
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/master'
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - name: Install recording dependencies
+        run: pip install pandas==2.2.3 numpy==2.2.4 httpx==0.28.1 pytz==2025.2 fastapi==0.116.1 keras==3.11.2 tensorflow-cpu==2.20.0
+      - name: Record and settle the six stocks
+        id: record
+        run: python -m scripts.record_price
+      - name: Preserve successful records even if another feed failed
+        if: always() && (steps.record.outcome == 'success' || steps.record.outcome == 'failure')
+        run: |
+          git add -- data/price_records/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "StockSense Forecast Recorder"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Record next-close estimates and observed results [skip ci]"
+          git pull --rebase origin master
+          git push origin HEAD:master

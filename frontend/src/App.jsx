@@ -2,9 +2,11 @@ import React,{lazy,Suspense,useEffect,useState} from 'react'
 import {Activity,ArrowUp,ArrowDown,Star,Search,Sun,Moon,RefreshCw,ArrowUpRight,Layers,ChartNoAxesCombined,BookOpen,History,SlidersHorizontal,X} from 'lucide-react'
 import {names,version,stored,save,day,money,pct,tone,useResource} from './market'
 import PriceChart from './PriceChart'
+import Records,{RecordLink} from './Records'
+import {ClipboardCheck} from 'lucide-react'
 const Research=lazy(()=>import('./Research'))
 const codes=Object.keys(names)
-const tabs=[['Market',ChartNoAxesCombined],['Backtest',History],['Compare',Layers],['Method',BookOpen]]
+const tabs=[['Market',ChartNoAxesCombined],['Records',ClipboardCheck],['Backtest',History],['Compare',Layers],['Method',BookOpen]]
 
 function Spark({rows}) {
   const v=rows.map(r=>r.close),lo=Math.min(...v),span=Math.max(...v)-lo||1
@@ -35,11 +37,12 @@ function Watchlist({code,select,watch,update,quotes}) {
     <small className="asideNote">Dated closes · Updates on selection<br/>Watchlist saved on this device</small>
   </aside>
 }
-function Forecast({state,example,open,retry}) {
+function Forecast({state,example,open,retry,book,inspect}) {
   const f=state.data||example
-  const archived=!state.data||state.error||state.pending||f?.data_status==='CACHED'
+  const archived=!state.data||state.error||f?.data_status==='CACHED'
+  const expired=f && Date.now()>=Date.parse(f.target_date+'T15:30:00+05:30')
   return <section className="forecast">
-    <div className="between"><h2>Next close</h2><span className="tag">CNN-LSTM</span></div>
+    <div className="between"><h2>{expired?'Past estimate':'Next close'}</h2><span className="tag">CNN-LSTM</span></div>
     {state.pending && <p role="status">{state.waking?'Backend starting · retrying…':'Updating forecast…'}</p>}
     {state.error && <p role="alert">{state.error} <button onClick={retry}>Retry</button></p>}
     {f && <>
@@ -48,8 +51,9 @@ function Forecast({state,example,open,retry}) {
       <div className="number">{money(f.predicted_close)}</div>
       <strong className={tone(f.expected_change)}>{f.expected_change>0?'+':f.expected_change<0?'−':''}{money(Math.abs(f.expected_change))} ({pct(f.expected_change_pct)})</strong>
       <div className="row"><span>{day(f.latest_completed_session)} close</span>{money(f.last_close)}</div>
-      <div className="row"><span>Mean absolute error</span>{money(f.metrics.mae)}</div>
-      <div className="row"><span>Previous-close error</span>{money(f.baseline_mae)}</div>
+      <RecordLink forecast={f} book={book} open={inspect}/>
+      <div className="row"><span>Backtest MAE</span>{money(f.metrics.mae)}</div>
+      <div className="row"><span>Backtest baseline MAE</span>{money(f.baseline_mae)}</div>
       <p>Across {f.test_count} test sessions, the model missed by {money(Math.abs(f.metrics.mae-f.baseline_mae))} {f.metrics.mae<f.baseline_mae?'less':'more'} on average than simply using the last close.</p>
       {Math.abs(f.expected_change)<f.metrics.mae && <p className="caution">The estimated move is smaller than the model’s average error.</p>}
       {f.out_of_range && <p className="caution">Recent prices extend beyond the training range.</p>}
@@ -67,6 +71,7 @@ export default function App(){
   const symbol=code+'.NS'
   const chart=useResource('/dashboard/'+symbol,revision,true)
   const prediction=useResource('/predictions/'+symbol+'/latest?pipeline_version='+version,revision,true)
+  const book=useResource('/predictions/'+symbol+'/records',revision,true)
   const retry=()=>refresh(x=>x+1)
   useEffect(()=>{save('ticker',code);save('watch',watch);save('theme',theme)},[code,watch,theme])
   useEffect(()=>{fetch('/demo/index.json').then(r=>r.json()).then(x=>setQuotes(q=>({...x,...q}))).catch(()=>{})},[])
@@ -99,14 +104,14 @@ export default function App(){
           <div className="status"><span>{chart.data&&!chart.error?'Market '+history.market_status.toLowerCase().replace('_',' '):history?'Saved data':'Connecting'}</span><button className="icon" aria-label="Refresh data" onClick={retry}><RefreshCw/></button></div>
         </div>
         {(chart.error||chart.waking||history?.stale||!chart.data)&&<div className="notice" role="status">{chart.error||(chart.waking?'Backend starting · retrying…':chart.pending?'Updating market data…':'Source delayed.')} {last&&'Showing saved prices through '+day(last.date)+'.'} <button onClick={retry}>Retry</button></div>}
-        {tab==='Market'?<>
+        {tab==='Records'?<Records key={symbol} {...{book,symbol,retry}}/>:tab==='Market'?<>
           <div className="workspace">
             <section className="chart">
               {last?<><div className="quote"><span className="number">{money(last.close)}</span><strong className={tone(history.change_pct)}>{pct(history.change_pct)}</strong><small>1 day</small></div>
               <small>{day(last.date)} · {history.source}</small>
               <PriceChart key={code} rows={history.data} theme={theme}/></>:<p>Price history {chart.pending?'loading…':'unavailable'}</p>}
             </section>
-            <Forecast state={prediction} example={demo?.symbol===symbol?demo.example:null} open={()=>setTab('Backtest')} retry={retry}/>
+            <Forecast state={prediction} example={demo?.symbol===symbol?demo.example:null} open={()=>setTab('Backtest')} retry={retry} book={book} inspect={()=>setTab('Records')}/>
           </div>
           {last&&<section className="stats">{[['Open',money(last.open)],['High',money(last.high)],['Low',money(last.low)],['Previous close',money(history.previous_close)],['Volume',last.volume.toLocaleString('en-IN')],['20-day mean',money(last.ma20)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</section>}
         </>:<Suspense fallback={<p>Opening analysis…</p>}><Research key={symbol} {...{symbol,tab,theme,revision,retry}}/></Suspense>}

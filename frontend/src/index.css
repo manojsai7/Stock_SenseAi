@@ -93,6 +93,16 @@ th{position:sticky;top:0;background:var(--panel);color:var(--soft);font-size:12p
 .highlight{background:var(--tint)}
 article{padding-top:16px;border-top:1px solid var(--line)}
 article strong{color:var(--green)}
+.recordLink,.download{color:var(--green);background:var(--tint);font-size:13px;font-weight:600;padding:10px}
+.recordLink{margin:0 0 18px}
+.receipt .row{text-align:right;gap:12px}
+.receipt .row span{text-align:left}
+.receipt code{display:block;overflow-wrap:anywhere}
+.receipt summary{cursor:pointer;color:var(--green);padding-top:10px}
+.receipt a{display:inline-flex;gap:6px;margin-right:20px;padding:6px 0}
+.records td button{color:var(--green);text-decoration:underline}
+.records .stats{margin:20px 0}
+.records .tag{letter-spacing:.025em}
 @media(max-width:1240px){
 .layout{grid-template-columns:214px minmax(0,1fr);gap:16px}
 .top,.layout{padding-inline:2vw}
@@ -106,7 +116,7 @@ aside{padding:7px}
 section{padding:17px}
 .stats{grid-template-columns:repeat(3,1fr)}
 }
-@media(max-width:1040px){
+@media(max-width:1120px){
 .layout{display:block;padding-top:14px}
 aside{margin-bottom:18px}
 aside .between{padding:0 5px}
@@ -118,7 +128,7 @@ aside h2{font-size:15px}
 .watch button:first-child{gap:14px;padding:8px 10px}
 .search{max-width:180px}
 }
-@media(max-width:790px){
+@media(max-width:875px){
 .top{flex-wrap:wrap;padding-block:10px;gap:10px}
 .brand{font-size:17px}
 .brand svg{width:27px;height:27px}
@@ -137,4 +147,4 @@ nav button{font-size:13px;flex:1}
 .forecast .between{margin-bottom:15px}
 .research a{font-size:12px}
 }
-@media(max-width:420px){.search input{font-size:12px}.search{padding:0 6px;gap:4px}.search svg{display:none}nav button{padding:8px 3px}.brand{gap:7px}.segments button{padding-inline:7px}}
+@media(max-width:420px){.search input{font-size:12px}.search{padding:0 6px;gap:4px}.search svg{display:none}nav button{padding:8px 2px;font-size:11px}.brand{gap:7px}.segments button{padding-inline:7px}}

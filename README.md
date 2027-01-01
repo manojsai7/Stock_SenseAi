@@ -7,6 +7,7 @@ A final-year deep learning project for six NSE equities. Explore daily OHLCV pri
 ## Reading the dashboard
 
 - **Market** displays the latest available price, volumes, MA20, next-close estimate and historical error. Watchlists, order, theme and selected ticker stay in this browser.
+- **Records** shows what was saved before trading, exact input timestamps, original estimates, verified outcomes, missed sessions and CSV export. [See the accountability audit](research/ACCOUNTABILITY.md).
 - **Backtest** overlays historical actual and predicted closes. Download the JSON report to check each prediction.
 - **Compare** ranks previous close, KNN, LSTM and CNN-LSTM on identical dates. Experimental V1, V2 and V3 return models have their own section.
 - **Method** explains preprocessing, training, chronological splits and validation loss. Select the 2019–24 study for a separate paper-period experiment. Ather has a shorter listing history.
@@ -46,6 +47,7 @@ The dashboard requests `pipeline_version=cnn-lstm-price-v1` explicitly. Unversio
 | /stocks | Available symbols and price forecast support |
 | /dashboard/{symbol} | Shared daily series, quote, data age and section availability |
 | /predictions/{symbol}/latest?pipeline_version=cnn-lstm-price-v1 | Next close, completed input date and benchmark |
+| /predictions/{symbol}/records?inputs=true | Pre-session estimates, original input rows and settled outcomes. Omit inputs to get the summary and records without input windows |
 | /predictions/{symbol}/verification?pipeline_version=cnn-lstm-price-v1&limit=45 | Recent historical test rows |
 | /models/{symbol}/metrics?pipeline_version=cnn-lstm-price-v1&study=current | Entire report. Use study=paper for the separate historical run |
 | /predictions/{symbol}/multi-model | Earlier V1 and V3 forecasts |

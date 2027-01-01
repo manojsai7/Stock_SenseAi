@@ -108,7 +108,7 @@ def dashboard(symbol):
                 data=json.loads(d.rename(columns=str.lower).to_json(orient="records")))
 
 
-def forecast(symbol):
+def forecast(symbol, *, include_inputs=False):
     meta = report(symbol)
     df, source, stamp = snapshot(symbol)
     completed = market.get_latest_completed_trading_day()
@@ -133,6 +133,10 @@ def forecast(symbol):
         raise HTTPException(503, "Trading calendar needs updating.")
     delta = round(price,2)-round(last,2)
     return dict(symbol=symbol, pipeline_version=VERSION, latest_completed_session=str(completed),
+                generated_at=market.get_current_time().isoformat(), model_hash=meta["model_hash"],
+                train_end=meta["train_end"], validation_end=meta["validation_end"],
+                input_start=frame.Date.iloc[0], input_count=WINDOW,
+                **({"inputs":frame[["Date", *FEATURES]].to_dict("records")} if include_inputs else {}),
                 last_close=round(last,2), predicted_close=round(price,2), target_date=str(target),
                 expected_change=round(delta,2), expected_change_pct=round(100*delta/last,2),
                 direction="UP" if delta>0 else "DOWN" if delta<0 else "FLAT",
