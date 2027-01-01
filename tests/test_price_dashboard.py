@@ -63,4 +63,3 @@ def test_calendar():
     assert service.market.get_next_trading_day(date(2027,3,19))==date(2027,3,23)
     assert service.market.is_trading_day(date(2026,2,1))
     assert not service.market.is_trading_day(date(2026,1,15))
-

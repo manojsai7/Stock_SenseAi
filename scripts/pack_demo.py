@@ -20,4 +20,3 @@ for symbol in service.locks:
         pass
     (out/f"{code}.json").write_text(json.dumps(payload,allow_nan=False,separators=(",",":")))
 (out/"index.json").write_text(json.dumps(index,separators=(",",":")))
-

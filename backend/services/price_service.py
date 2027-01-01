@@ -140,4 +140,3 @@ def forecast(symbol):
                 data_provider_source=source, as_of=stamp, metrics=meta["metrics"]["CNN-LSTM"],
                 baseline_mae=meta["metrics"]["Previous close"]["mae"], test_count=meta["split"][2],
                 out_of_range=bool((x[:,:,:4]>1).any() or (x[:,:,:4]<0).any()))
-

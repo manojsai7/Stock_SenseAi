@@ -138,4 +138,3 @@ nav button{font-size:13px;flex:1}
 .research a{font-size:12px}
 }
 @media(max-width:420px){.search input{font-size:12px}.search{padding:0 6px;gap:4px}.search svg{display:none}nav button{padding:8px 3px}.brand{gap:7px}.segments button{padding-inline:7px}}
-

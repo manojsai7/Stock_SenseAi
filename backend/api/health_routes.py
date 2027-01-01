@@ -18,6 +18,7 @@ def get_system_health():
     cache_stats = cache.get_stats()
     market_status = market_status_service.get_market_status()
 
+    available = [s for s in price.locks if price.ready(s)]
     return {
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -26,13 +27,15 @@ def get_system_health():
         "services": {
             "api": "healthy",
             "market_data": "on_demand",
-            "model_registry": "ready" if all(price.ready(s) for s in price.locks) else "degraded",
+            "model_registry": "ready" if len(available)==len(price.locks) else "degraded",
             "cache": "healthy",
         },
         "models": {
             "loaded_count": len(model_registry.get_loaded_symbols()),
             "loaded": model_registry.get_loaded_symbols(),
-            "available_count": len(model_registry.supported_symbols),
+            "available_count": len(available),
+            "price_pipeline": price.VERSION,
+            "price_models": available,
             "supported": model_registry.supported_symbols,
         },
         "cache": cache_stats,

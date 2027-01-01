@@ -35,4 +35,3 @@ def scale(x, meta):
 
 def prices(output, meta):
     return np.asarray(output).reshape(-1).astype(float) * meta["range"][3] + meta["min"][3]
-

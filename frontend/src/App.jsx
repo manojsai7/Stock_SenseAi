@@ -44,6 +44,7 @@ function Forecast({state,example,open,retry}) {
     {state.error && <p role="alert">{state.error} <button onClick={retry}>Retry</button></p>}
     {f && <>
       <small>{archived?'Saved estimate · ':''}{day(f.target_date)}</small>
+      {archived&&<small>Data as of {day(f.latest_completed_session)}</small>}
       <div className="number">{money(f.predicted_close)}</div>
       <strong className={tone(f.expected_change)}>{f.expected_change>0?'+':f.expected_change<0?'−':''}{money(Math.abs(f.expected_change))} ({pct(f.expected_change_pct)})</strong>
       <div className="row"><span>{day(f.latest_completed_session)} close</span>{money(f.last_close)}</div>
@@ -114,4 +115,3 @@ export default function App(){
     </div>
   </div>
 }
-

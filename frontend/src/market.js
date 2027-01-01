@@ -70,4 +70,3 @@ export function useResource(path, refresh=0, poll=false) {
   },[path,refresh,poll])
   return state.path===path?state:{...cache.get(path),pending:!!path}
 }
-

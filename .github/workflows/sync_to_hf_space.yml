@@ -23,6 +23,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Verify price model release before syncing
+        run: python scripts/check_release.py
+
       - name: Upload repository to Hugging Face Space via huggingface_hub (Xet/LFS)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -66,8 +69,7 @@ jobs:
               ignore_patterns=[
                   ".git/**",
                   ".github/**",
-                  "frontend/node_modules/**",
-                  "frontend/dist/**",
+                  "frontend/**",
                   "data/sequences/**",
                   "experiments/eda/**",
                   "experiments/model_analysis/**",

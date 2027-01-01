@@ -43,14 +43,24 @@ function Archive({symbol,revision}){
 export default function Research({symbol,tab,theme,revision,retry}){
   const [study,setStudy]=useState('current')
   const state=useResource('/models/'+symbol+'/metrics?pipeline_version='+version+'&study='+study,revision)
-  const r=state.data
+  const [saved,setSaved]=useState(null)
+  useEffect(()=>{
+    const controller=new AbortController()
+    fetch('/reports/'+study+'/'+symbol+'.json',{signal:controller.signal})
+      .then(r=>r.json()).then(report=>{
+        if(report.symbol===symbol && report.pipeline_version===version)setSaved({study,report})
+      }).catch(()=>{})
+    return ()=>controller.abort()
+  },[symbol,study])
+  const r=state.data||(saved?.study===study?saved.report:null)
   const ather=symbol==='ATHERENERG.NS'
   return <div className="research">
     <div className="between"><div className="segments">{['current','paper'].map(k=><button key={k} disabled={ather&&k==='paper'} aria-pressed={study===k} onClick={()=>setStudy(k)}>{k==='current'?'Current model':'2019–24 study'}</button>)}</div>
     {r&&<a download={symbol+'-'+study+'.json'} href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(r,null,2))}>Download report ↓</a>}</div>
     {ather&&<p>Ather has a shorter listing history. No 2019–24 data was available.</p>}
     {state.error&&<p role="alert">{state.error} <button onClick={retry}>Retry</button></p>}
-    {state.pending&&<p>Loading evaluation…</p>}
+    {state.pending&&!r&&<p>Loading evaluation…</p>}
+    {!state.data&&r&&<small>Showing the published evaluation report.</small>}
     {r&&<>
       <small>{r.split[2]} held-out sessions · {day(r.test_start)} – {day(r.end)} · Historical simulation</small>
       {tab==='Backtest'&&<>
@@ -80,4 +90,3 @@ export default function Research({symbol,tab,theme,revision,retry}){
     </>}
   </div>
 }
-

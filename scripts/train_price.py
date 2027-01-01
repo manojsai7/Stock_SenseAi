@@ -114,4 +114,3 @@ if __name__ == "__main__":
     for paper in [False, True]:
         for path in sorted(DATA.glob("*.csv")):
             run(path, paper)
-

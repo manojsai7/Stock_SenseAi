@@ -43,4 +43,3 @@ export default function PriceChart({rows,theme}) {
     <a className="attribution" href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Lightweight Charts™ © TradingView, Inc.</a>
   </>
 }
-
