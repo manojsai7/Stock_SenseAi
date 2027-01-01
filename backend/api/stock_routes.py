@@ -6,7 +6,11 @@ from backend.schemas.stock import StockSearchItem, StockInfoResponse, StockHisto
 router = APIRouter(prefix="/stocks", tags=["Stocks"])
 stock_service = StockService()
 
-@router.get("", response_model=List[StockSearchItem], summary="List Supported Equities")
+@router.get("", summary="List supported equities and their forecast coverage")
+def coverage():
+    from backend.services import price_service as price
+    return [dict(stock, price_forecast=price.ready(stock["symbol"])) for stock in stock_service.search_stocks("")]
+
 @router.get("/search", response_model=List[StockSearchItem], summary="Search Supported Equities")
 def search_stocks(q: str = Query("", description="Query string for stock symbol or name")):
     try:

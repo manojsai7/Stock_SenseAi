@@ -1,0 +1,5 @@
+{
+  "url": "https://query1.finance.yahoo.com/v8/finance/chart/INFY.NS?interval=1d&period1=1546281000&period2=1798803422&events=div,splits",
+  "splits": {},
+  "retrieved": "2027-01-01T11:37:03.207Z"
+}

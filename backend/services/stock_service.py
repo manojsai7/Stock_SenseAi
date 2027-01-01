@@ -104,6 +104,9 @@ class StockService:
             return cached
 
         info = self.provider.fetch_ticker_info(clean_symbol)
+        quote = self.get_stock_quote(clean_symbol)
+        if quote.get("price") and quote.get("previous_close"):
+            info.update(current_price=quote["price"], previous_close=quote["previous_close"])
         curr = info.get("current_price")
         prev = info.get("previous_close")
         if curr and prev:
@@ -115,7 +118,7 @@ class StockService:
             info["change"] = 0.0
             info["change_pct"] = 0.0
 
-        cache.set(cache_key, info, ttl=settings.QUOTE_CACHE_TTL * 3)
+        cache.set(cache_key, info, ttl=settings.QUOTE_CACHE_TTL)
         return info
 
     def get_stock_history(self, symbol: str, period: str = "1y") -> Dict[str, Any]:

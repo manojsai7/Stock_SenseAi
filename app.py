@@ -26,7 +26,7 @@ import uvicorn
 
 from backend.main import app as fastapi_app
 from backend.services.market_status_service import market_status_service
-from backend.services.prediction_service import PredictionService
+from backend.services.price_service import forecast
 
 
 def _ensure_hf_lfs_hydrated() -> None:
@@ -44,7 +44,7 @@ def _ensure_hf_lfs_hydrated() -> None:
         return
 
     project_root = Path(__file__).resolve().parent
-    for folder in ("models_storage", "models_storage_stationary", "models_storage_v2", "models_storage_v3"):
+    for folder in ("models_price", "models_storage", "models_storage_stationary", "models_storage_v2", "models_storage_v3"):
         target_dir = project_root / folder
         if not target_dir.exists():
             continue
@@ -70,12 +70,11 @@ def _ensure_hf_lfs_hydrated() -> None:
 
 
 _ensure_hf_lfs_hydrated()
-pred_service = PredictionService()
 
 
 def _run_quick_forecast(symbol: str) -> str:
     try:
-        res = pred_service.get_prediction(symbol, pipeline_version="stationary-return-v1")
+        res = forecast(symbol)
         return (
             f"Symbol: {res['symbol']}\n"
             f"Completed Session: {res['latest_completed_session']} (Close: ₹{res['last_close']:.2f})\n"
@@ -87,13 +86,13 @@ def _run_quick_forecast(symbol: str) -> str:
         return f"Forecast notice for {symbol}: {exc}"
 
 
-quick_forecast = spaces.GPU(_run_quick_forecast) if spaces is not None else _run_quick_forecast
+quick_forecast = _run_quick_forecast
 
 
 with gr.Blocks(title="StockSense AI — ML Research Backend") as demo:
     gr.Markdown(
         "# StockSense AI — Research Backend & API Server\n"
-        "This Hugging Face Gradio Space hosts the FastAPI ML inference engine (`stationary-return-v1`), "
+        "This Hugging Face Gradio Space hosts the FastAPI ML inference engine (`cnn-lstm-price-v1`), "
         "explainability service, and prospective research evaluation routes (`/api/*`).\n\n"
         f"- **Market Status:** `{market_status_service.get_market_status()}`\n"
         "- **Swagger API Docs:** `/docs`\n"
@@ -101,7 +100,7 @@ with gr.Blocks(title="StockSense AI — ML Research Backend") as demo:
     )
     with gr.Row():
         symbol_dd = gr.Dropdown(
-            choices=["TCS.NS", "RELIANCE.NS", "INFY.NS", "HDFCBANK.NS", "ICICIBANK.NS"],
+            choices=["TCS.NS", "RELIANCE.NS", "INFY.NS", "HDFCBANK.NS", "ICICIBANK.NS", "ATHERENERG.NS"],
             value="RELIANCE.NS",
             label="NSE Equity",
         )
@@ -118,6 +117,5 @@ app = gr.mount_gradio_app(fastapi_app, demo, path="/")
 
 
 if __name__ == "__main__":
-    _ensure_hf_lfs_hydrated()
     port = int(os.getenv("GRADIO_SERVER_PORT", "7860"))
     uvicorn.run(app, host="0.0.0.0", port=port, reload=False)

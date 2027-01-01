@@ -8,6 +8,7 @@ __pycache__/
 htmlcov/
 .env
 .env.*
+.venv/
 FEATURE_ABLATION_README.md
 # Node and Vite
 node_modules/

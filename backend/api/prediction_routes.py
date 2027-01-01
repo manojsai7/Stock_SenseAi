@@ -6,6 +6,9 @@ from backend.services.prediction_service import PredictionService, StaleMarketDa
 from backend.schemas.prediction import PredictionResponse, ModelMetricsResponse
 from backend.services.explainability_service import explainability_service
 from backend.services.verification_service import verification_service
+from backend.services import price_service as price
+from fastapi.responses import JSONResponse
+from typing import Literal
 
 router = APIRouter(tags=["Predictions & Models"])
 pred_service = PredictionService()
@@ -13,6 +16,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 RESULTS_CSV = PROJECT_ROOT / "experiments" / "results.csv"
 if not RESULTS_CSV.exists():
     RESULTS_CSV = Path("experiments/results.csv")
+
+@router.get("/dashboard/{symbol}")
+def dashboard(symbol: str):
+    return price.dashboard(symbol.upper())
+
 
 @router.get("/predict/{symbol}", response_model=PredictionResponse, summary="Predict Next Trading Day Close")
 @router.get("/predictions/{symbol}/latest", response_model=PredictionResponse, summary="Latest Prediction")
@@ -24,7 +32,11 @@ def get_prediction(symbol: str, pipeline_version: Optional[str] = None):
     Supports versioned inference via pipeline_version parameter ('legacy' or 'stationary-return-v1').
     """
     try:
+        if pipeline_version == price.VERSION:
+            return JSONResponse(price.forecast(symbol.upper()))
         return pred_service.get_prediction(symbol, pipeline_version=pipeline_version)
+    except HTTPException:
+        raise
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except FileNotFoundError as fe:
@@ -38,6 +50,7 @@ def get_prediction(symbol: str, pipeline_version: Optional[str] = None):
 @router.get("/predictions/{symbol}/verification", summary="Verify Previous Predictions & Compute Reliability Score")
 def get_prediction_verification(
     symbol: str,
+    pipeline_version: Optional[Literal["cnn-lstm-price-v1", "stationary-return-v1"]] = None,
     limit: Optional[int] = Query(45, ge=5, le=180, description="Number of most recent post-cutoff sessions to verify")
 ):
     """
@@ -46,7 +59,12 @@ def get_prediction_verification(
     and an auditable 0-100 Reliability & Trust Score.
     """
     try:
+        if pipeline_version == price.VERSION:
+            report = price.report(symbol.upper())
+            return {"pipeline_version": price.VERSION, "scope":"held_out", "ledger": report["ledger"][-limit:]}
         return verification_service.get_verification_ledger(symbol, limit=limit)
+    except HTTPException:
+        raise
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except FileNotFoundError as fe:
@@ -123,11 +141,14 @@ def get_model_explainability(symbol: str):
         raise HTTPException(status_code=500, detail=f"Explainability error for '{symbol}': {str(e)}")
 
 @router.get("/models/{symbol}/metrics", response_model=ModelMetricsResponse, summary="Get Model Test Metrics")
-def get_model_metrics(symbol: str):
+def get_model_metrics(symbol: str, pipeline_version: Optional[Literal["cnn-lstm-price-v1", "legacy"]] = None,
+                      study: Literal["current", "paper"] = "current"):
     """
     Returns comparative evaluation metrics (Naive vs LSTM vs CNN-LSTM)
     and test-set actual vs predicted trajectory from offline evaluation.
     """
+    if pipeline_version == price.VERSION:
+        return JSONResponse(price.report(symbol.upper(), study))
     try:
         return pred_service.get_model_metrics(symbol)
     except Exception as e:

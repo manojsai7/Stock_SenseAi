@@ -129,7 +129,8 @@ class YahooFinanceProvider(BaseMarketDataProvider):
                             quotes = res.get("indicators", {}).get("quote", [{}])[0]
                             closes = [c for c in quotes.get("close", []) if c is not None]
                             price = meta.get("regularMarketPrice") or (closes[-1] if closes else None)
-                            prev_close = meta.get("chartPreviousClose") or (closes[-2] if len(closes) > 1 else None)
+                            # chartPreviousClose precedes the entire five-day window.
+                            prev_close = closes[-2] if len(closes) > 1 else meta.get("previousClose")
                             open_p = meta.get("regularMarketDayOpen") or (quotes.get("open", [None])[-1] if quotes.get("open") else None)
                             highs = [h for h in quotes.get("high", []) if h is not None]
                             lows = [l for l in quotes.get("low", []) if l is not None]

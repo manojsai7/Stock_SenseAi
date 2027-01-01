@@ -1,0 +1,18 @@
+{
+  "url": "https://query1.finance.yahoo.com/v8/finance/chart/HDFCBANK.NS?interval=1d&period1=1546281000&period2=1798803424&events=div,splits",
+  "splits": {
+    "1568864700": {
+      "date": 1568864700,
+      "numerator": 2,
+      "denominator": 1,
+      "splitRatio": "2:1"
+    },
+    "1756179900": {
+      "date": 1756179900,
+      "numerator": 2,
+      "denominator": 1,
+      "splitRatio": "2:1"
+    }
+  },
+  "retrieved": "2027-01-01T11:37:04.745Z"
+}

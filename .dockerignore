@@ -25,3 +25,4 @@ scratch/
 *.log
 .env
 .env.*
+.venv/

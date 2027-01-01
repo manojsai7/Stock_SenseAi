@@ -1,0 +1,12 @@
+{
+  "url": "https://query1.finance.yahoo.com/v8/finance/chart/RELIANCE.NS?interval=1d&period1=1546281000&period2=1798803421&events=div,splits",
+  "splits": {
+    "1730087100": {
+      "date": 1730087100,
+      "numerator": 2,
+      "denominator": 1,
+      "splitRatio": "2:1"
+    }
+  },
+  "retrieved": "2027-01-01T11:37:02.331Z"
+}

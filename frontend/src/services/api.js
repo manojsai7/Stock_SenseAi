@@ -54,7 +54,7 @@ async function apiFetch(url, fallbackMessage, timeoutMs = 25000) {
         const text = await res.text();
         if (/service suspended/i.test(text)) {
           throw new ApiError(
-            'Live backend host is currently suspended (HTTP 503). Resume the Render service or run the FastAPI backend locally to restore live feeds.',
+            'The forecast service is temporarily suspended. Please retry shortly.',
             { status: 503, isBackendOffline: true, isBackendSuspended: true }
           );
         }

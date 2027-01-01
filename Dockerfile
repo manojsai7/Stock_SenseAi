@@ -6,8 +6,8 @@ FROM node:20-slim AS frontend-builder
 WORKDIR /app/frontend
 
 # Install frontend dependencies
-COPY frontend/package.json ./
-RUN npm install
+COPY frontend/package*.json ./
+RUN npm ci
 
 # Build static React production bundle
 COPY frontend/ ./
@@ -48,6 +48,7 @@ COPY models_storage/ ./models_storage/
 COPY models_storage_stationary/ ./models_storage_stationary/
 COPY models_storage_v2/ ./models_storage_v2/
 COPY models_storage_v3/ ./models_storage_v3/
+COPY models_price/ ./models_price/
 COPY experiments/ ./experiments/
 COPY data/ ./data/
 COPY research/ ./research/

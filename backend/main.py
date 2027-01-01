@@ -25,8 +25,7 @@ async def lifespan(app: FastAPI):
     logger.info("[STARTUP] Initializing StockSense AI Production Backend...")
     logger.info(f"[STARTUP] Supported Stocks: {settings.SUPPORTED_STOCKS}")
     logger.info(f"[STARTUP] Prediction Pipeline Version: {settings.PREDICTION_PIPELINE_VERSION}")
-    # Warm up models in the background/startup unless lazy loading is enabled (e.g. 512MB Render Free)
-    lazy_load = os.getenv("LAZY_LOAD_MODELS", "false").strip().lower() in {"1", "true", "yes"}
+    lazy_load = os.getenv("LAZY_LOAD_MODELS", "true").strip().lower() in {"1", "true", "yes"}
     if lazy_load:
         logger.info("[STARTUP] LAZY_LOAD_MODELS=true: skipping eager startup warming to minimize RAM.")
     else:
@@ -41,16 +40,18 @@ async def lifespan(app: FastAPI):
 
     # Launch non-blocking background shadow evaluation worker
     import asyncio
-    shadow_task = asyncio.create_task(_background_daily_shadow_task())
+    shadow_task = (asyncio.create_task(_background_daily_shadow_task())
+                   if os.getenv("RUN_SHADOW_WORKER") == "1" else None)
 
     try:
         yield
     finally:
-        shadow_task.cancel()
-        try:
-            await shadow_task
-        except asyncio.CancelledError:
-            pass
+        if shadow_task:
+            shadow_task.cancel()
+            try:
+                await shadow_task
+            except asyncio.CancelledError:
+                pass
         logger.info("[SHUTDOWN] Shutting down StockSense AI Backend...")
 
 
@@ -83,6 +84,16 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+@app.middleware("http")
+async def request_time(request, call_next):
+    import time
+    start = time.monotonic()
+    response = await call_next(request)
+    ms = (time.monotonic()-start)*1000
+    response.headers["Server-Timing"] = f"api;dur={ms:.1f}"
+    logger.info("path=%s status=%d duration_ms=%.1f", request.url.path, response.status_code, ms)
+    return response
 
 # CORS Middleware
 app.add_middleware(

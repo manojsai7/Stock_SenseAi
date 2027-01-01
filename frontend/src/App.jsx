@@ -1,641 +1,117 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { animate, createScope } from 'animejs';
-import {
-  Activity,
-  AlertTriangle,
-  BrainCircuit,
-  CandlestickChart as ChartIcon,
-  ChevronDown,
-  ChevronUp,
-  History,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react';
-import Navbar from './components/Navbar';
-import StockHeader from './components/StockHeader';
-import ForecastPanel from './components/ForecastPanel';
-import ErrorBoundary from './components/ErrorBoundary';
-import PillSegmentedControl from './components/reactbits/PillSegmentedControl';
-import { triggerHaptic } from './lib/haptics';
+import React,{lazy,Suspense,useEffect,useState} from 'react'
+import {Activity,ArrowUp,ArrowDown,Star,Search,Sun,Moon,RefreshCw,ArrowUpRight,Layers,ChartNoAxesCombined,BookOpen,History,SlidersHorizontal,X} from 'lucide-react'
+import {names,version,stored,save,day,money,pct,tone,useResource} from './market'
+import PriceChart from './PriceChart'
+const Research=lazy(()=>import('./Research'))
+const codes=Object.keys(names)
+const tabs=[['Market',ChartNoAxesCombined],['Backtest',History],['Compare',Layers],['Method',BookOpen]]
 
-const StockChart = lazy(() => import('./components/StockChart'));
-const VerificationLedgerPanel = lazy(() => import('./components/VerificationLedgerPanel'));
-const BenchmarkMatrix = lazy(() => import('./components/BenchmarkMatrix'));
-const ArchitectureModal = lazy(() => import('./components/ArchitectureModal'));
-const PlainEnglishGuideModal = lazy(() => import('./components/PlainEnglishGuideModal'));
-const CnnLstmExplainer = lazy(() => import('./components/CnnLstmExplainer'));
-const FeatureExplainabilityPanel = lazy(() => import('./components/FeatureExplainabilityPanel'));
-const ResearchComparisonPanel = lazy(() => import('./components/ResearchComparisonPanel'));
-const ForecastAccuracyPanel = lazy(() => import('./components/ForecastAccuracyPanel'));
-const HistoricalPredictionExplorer = lazy(() => import('./components/HistoricalPredictionExplorer'));
-
-import {
-  getSystemHealth,
-  getStockInfo,
-  getStockQuote,
-  getStockHistory,
-  getPrediction,
-  getPredictionVerification,
-  getModelMetrics,
-} from './services/api';
-
-const WORKSPACE_TABS = [
-  {
-    id: 'overview',
-    label: 'Overview & Forecast',
-    kicker: 'Chart + V3/V1 Consensus',
-    icon: ChartIcon,
-  },
-  {
-    id: 'track_record',
-    label: 'Track Record & Proof',
-    kicker: '44d Verification + Trust Score',
-    icon: ShieldCheck,
-  },
-  {
-    id: 'explainability',
-    label: 'AI Brain & Architecture',
-    kicker: 'Feature Drivers + CNN-LSTM',
-    icon: BrainCircuit,
-  },
-];
-
-export default function App() {
-  const [selectedSymbol, setSelectedSymbol] = useState('TCS.NS');
-  const [activeWorkspace, setActiveWorkspace] = useState('overview');
-  const [showDeepArchive, setShowDeepArchive] = useState(false);
-  const [backendStatus, setBackendStatus] = useState('checking'); // 'checking' | 'healthy' | 'offline'
-  const [backendIssue, setBackendIssue] = useState(null);
-  const [healthMarketStatus, setHealthMarketStatus] = useState(null);
-
-  const [stockInfo, setStockInfo] = useState(null);
-  const [stockQuote, setStockQuote] = useState(null);
-  const [historyData, setHistoryData] = useState([]);
-  const [period, setPeriod] = useState('1y');
-  const [prediction, setPrediction] = useState(null);
-  const [verificationData, setVerificationData] = useState(null);
-  const [verifyLimit, setVerifyLimit] = useState(45);
-  const [loadingVerification, setLoadingVerification] = useState(true);
-  const [verificationError, setVerificationError] = useState(null);
-  const [metricsData, setMetricsData] = useState(null);
-  const [loadingInfo, setLoadingInfo] = useState(true);
-  const [loadingHistory, setLoadingHistory] = useState(true);
-  const [predicting, setPredicting] = useState(false);
-  const [chartError, setChartError] = useState(null);
-  const [forecastError, setForecastError] = useState(null);
-  const [isArchitectureOpen, setIsArchitectureOpen] = useState(false);
-  const [isGuideOpen, setIsGuideOpen] = useState(false);
-
-  const selectedSymbolRef = useRef(selectedSymbol);
-  selectedSymbolRef.current = selectedSymbol;
-  const requestRef = useRef({ info: 0, history: 0, metrics: 0, prediction: 0, verification: 0 });
-  const heroRef = useRef(null);
-
-  const checkBackendHealth = useCallback(async () => {
-    setBackendStatus((prev) => (prev === 'healthy' ? 'healthy' : 'checking'));
-    try {
-      const health = await getSystemHealth();
-      setBackendStatus('healthy');
-      setBackendIssue(null);
-      if (health?.market_status) setHealthMarketStatus(health.market_status);
-      return true;
-    } catch (err) {
-      setBackendStatus('offline');
-      setBackendIssue({
-        message: err?.message || 'Backend API is currently unreachable.',
-        suspended: Boolean(err?.isBackendSuspended),
-      });
-      return false;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const scope = createScope({ root: heroRef }).add(() => {
-      animate('.stock-eyebrow', {
-        opacity: [0.82, 1],
-        translateY: [3, 0],
-        duration: 380,
-        ease: 'out(3)',
-      });
-    });
-    return () => scope.revert();
-  }, [selectedSymbol]);
-
-  const loadStockInfo = useCallback(async (symbol) => {
-    const request = ++requestRef.current.info;
-    setLoadingInfo(true);
-    try {
-      const info = await getStockInfo(symbol);
-      if (requestRef.current.info === request && selectedSymbolRef.current === symbol) setStockInfo(info);
-    } catch (error) {
-      if (requestRef.current.info === request && selectedSymbolRef.current === symbol) setStockInfo(null);
-      console.warn('Company profile unavailable:', error.message);
-    } finally {
-      if (requestRef.current.info === request && selectedSymbolRef.current === symbol) setLoadingInfo(false);
-    }
-  }, []);
-
-  const loadStockHistory = useCallback(async (symbol, selectedPeriod) => {
-    const request = ++requestRef.current.history;
-    setLoadingHistory(true);
-    setChartError(null);
-    try {
-      const response = await getStockHistory(symbol, selectedPeriod);
-      if (requestRef.current.history === request && selectedSymbolRef.current === symbol) {
-        setHistoryData(response.data || []);
-      }
-    } catch (error) {
-      if (requestRef.current.history === request && selectedSymbolRef.current === symbol) {
-        setChartError(error.message || 'Failed to load historical price series');
-        setHistoryData([]);
-      }
-    } finally {
-      if (requestRef.current.history === request && selectedSymbolRef.current === symbol) setLoadingHistory(false);
-    }
-  }, []);
-
-  const loadModelMetrics = useCallback(async (symbol) => {
-    const request = ++requestRef.current.metrics;
-    try {
-      const metrics = await getModelMetrics(symbol);
-      if (requestRef.current.metrics === request && selectedSymbolRef.current === symbol) setMetricsData(metrics);
-    } catch (error) {
-      if (requestRef.current.metrics === request && selectedSymbolRef.current === symbol) setMetricsData(null);
-      console.warn('Model evaluation unavailable:', error.message);
-    }
-  }, []);
-
-  const loadVerification = useCallback(async (symbol, limit) => {
-    const request = ++requestRef.current.verification;
-    setLoadingVerification(true);
-    setVerificationError(null);
-    try {
-      const result = await getPredictionVerification(symbol, limit);
-      if (requestRef.current.verification === request && selectedSymbolRef.current === symbol) {
-        setVerificationData(result);
-      }
-    } catch (error) {
-      if (requestRef.current.verification === request && selectedSymbolRef.current === symbol) {
-        setVerificationError(error.message || 'Verification unavailable');
-        setVerificationData(null);
-      }
-    } finally {
-      if (requestRef.current.verification === request && selectedSymbolRef.current === symbol) {
-        setLoadingVerification(false);
-      }
-    }
-  }, []);
-
-  const runPrediction = useCallback(async (symbol) => {
-    const request = ++requestRef.current.prediction;
-    setPredicting(true);
-    setForecastError(null);
-    try {
-      const result = await getPrediction(symbol, 'stationary-return-v1');
-      if (requestRef.current.prediction === request && selectedSymbolRef.current === symbol) {
-        setPrediction(result);
-        return true;
-      }
-      return false;
-    } catch (error) {
-      if (requestRef.current.prediction === request && selectedSymbolRef.current === symbol) {
-        setForecastError(error.message || 'Prediction unavailable');
-        setPrediction(null);
-      }
-      return false;
-    } finally {
-      if (requestRef.current.prediction === request && selectedSymbolRef.current === symbol) setPredicting(false);
-    }
-  }, []);
-
-  const retryAll = useCallback(async () => {
-    triggerHaptic('impact');
-    await checkBackendHealth();
-    loadStockInfo(selectedSymbol);
-    loadStockHistory(selectedSymbol, period);
-    loadModelMetrics(selectedSymbol);
-    runPrediction(selectedSymbol);
-    loadVerification(selectedSymbol, verifyLimit);
-  }, [
-    checkBackendHealth,
-    loadStockInfo,
-    loadStockHistory,
-    loadModelMetrics,
-    runPrediction,
-    loadVerification,
-    selectedSymbol,
-    period,
-    verifyLimit,
-  ]);
-
-  useEffect(() => {
-    checkBackendHealth();
-    const healthTimer = setInterval(checkBackendHealth, 45_000);
-    return () => clearInterval(healthTimer);
-  }, [checkBackendHealth]);
-
-  useEffect(() => {
-    setStockInfo(null);
-    setStockQuote(null);
-    setMetricsData(null);
-    setPrediction(null);
-    setVerificationData(null);
-    setVerificationError(null);
-    setForecastError(null);
-    setLoadingInfo(true);
-    loadStockInfo(selectedSymbol);
-    loadModelMetrics(selectedSymbol);
-    runPrediction(selectedSymbol);
-    return () => {
-      requestRef.current.info += 1;
-      requestRef.current.metrics += 1;
-      requestRef.current.prediction += 1;
-    };
-  }, [selectedSymbol, loadStockInfo, loadModelMetrics, runPrediction]);
-
-  useEffect(() => {
-    setLoadingVerification(true);
-    loadVerification(selectedSymbol, verifyLimit);
-    return () => {
-      requestRef.current.verification += 1;
-    };
-  }, [selectedSymbol, verifyLimit, loadVerification]);
-
-  useEffect(() => {
-    setHistoryData([]);
-    setChartError(null);
-    setLoadingHistory(true);
-    loadStockHistory(selectedSymbol, period);
-    return () => { requestRef.current.history += 1; };
-  }, [selectedSymbol, period, loadStockHistory]);
-
-  useEffect(() => {
-    let active = true;
-    setStockQuote(null);
-    const fetchQuote = async () => {
-      try {
-        const quote = await getStockQuote(selectedSymbol);
-        if (active && selectedSymbolRef.current === selectedSymbol) setStockQuote(quote);
-      } catch (error) {
-        if (active) console.warn('Quote update unavailable:', error.message);
-      }
-    };
-    fetchQuote();
-    const intervalId = setInterval(fetchQuote, 20_000);
-    return () => {
-      active = false;
-      clearInterval(intervalId);
-    };
-  }, [selectedSymbol]);
-
-  const handleSelectSymbol = (symbol) => {
-    if (symbol !== selectedSymbol) {
-      setStockInfo(null);
-      setStockQuote(null);
-      setHistoryData([]);
-      setMetricsData(null);
-      setPrediction(null);
-      setVerificationData(null);
-      setChartError(null);
-      setForecastError(null);
-      setVerificationError(null);
-      setLoadingInfo(true);
-      setLoadingHistory(true);
-      setSelectedSymbol(symbol);
-    }
-  };
-
-  const handlePeriodChange = (nextPeriod) => {
-    if (nextPeriod === period) return;
-    setHistoryData([]);
-    setChartError(null);
-    setLoadingHistory(true);
-    setPeriod(nextPeriod);
-  };
-
-  const latestCandle = historyData.length > 0 ? historyData[historyData.length - 1] : null;
-  const prevCandle = historyData.length > 1 ? historyData[historyData.length - 2] : null;
-  const reliabilityObj = verificationData?.v3_reliability_score || verificationData?.reliability_score;
-  const tabItemsWithBadges = WORKSPACE_TABS.map((t) =>
-    t.id === 'track_record' && reliabilityObj?.overall_score != null
-      ? { ...t, badge: `${Math.round(reliabilityObj.overall_score)} ${reliabilityObj.grade}` }
-      : t
-  );
-
-  return (
-    <div className="app-shell" id="top">
-      <Navbar
-        currentSymbol={selectedSymbol}
-        onSelectSymbol={handleSelectSymbol}
-        onOpenArchitecture={() => setIsArchitectureOpen(true)}
-        onOpenGuide={() => setIsGuideOpen(true)}
-        marketStatus={stockQuote?.market_status || healthMarketStatus || 'UNKNOWN'}
-        backendStatus={backendStatus}
-      />
-
-      <main className="dashboard-main">
-        {/* Global Backend Diagnostic Banner */}
-        {backendStatus === 'offline' && (
-          <div className="api-status-banner" role="alert">
-            <div className="api-status-banner-copy">
-              <AlertTriangle size={18} />
-              <div>
-                <strong>
-                  {backendIssue?.suspended
-                    ? 'Backend Host Suspended (HTTP 503)'
-                    : 'Backend API Connection Offline'}
-                </strong>
-                <p>
-                  {backendIssue?.message ||
-                    'Unable to reach the FastAPI ML backend. Live quotes, candlestick charts, and model forecasts require an active API server.'}
-                </p>
-              </div>
-            </div>
-            <button type="button" className="btn-secondary" onClick={retryAll}>
-              <RefreshCw size={14} />
-              <span>Retry All Feeds</span>
-            </button>
-          </div>
-        )}
-
-        {/* Persistent Equity Context Hero */}
-        <motion.div
-          ref={heroRef}
-          className="dashboard-section"
-          initial={{ opacity: 1, y: 7 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.34, ease: 'easeOut' }}
-          key={`hero-${selectedSymbol}`}
-        >
-          <StockHeader
-            info={stockInfo}
-            quote={stockQuote}
-            latestCandle={latestCandle}
-            prevCandle={prevCandle}
-            symbol={selectedSymbol}
-            loading={loadingInfo && !stockQuote && !latestCandle}
-          />
-        </motion.div>
-
-        {/* Structured 3-Workspace ReactBits Navigation */}
-        <PillSegmentedControl
-          items={tabItemsWithBadges}
-          activeId={activeWorkspace}
-          onChange={(id) => setActiveWorkspace(id)}
-          layoutGroup="main-workspace-tabs"
-          ariaLabel="StockSense AI Workspaces"
-        />
-
-        {/* WORKSPACE 1: Overview, Candlestick Chart & Multi-Model Forecast */}
-        {activeWorkspace === 'overview' && (
-          <div className="workspace-panel" role="tabpanel" aria-label="Overview and Forecast">
-            <div className="workspace-summary-strip">
-              <div className="strip-left-group">
-                <span className="strip-label">ACTIVE ENGINES</span>
-                <strong>V3 Attentive Ensemble + Production CNN-LSTM V1 (30-Day Window → Next Close)</strong>
-                {reliabilityObj?.overall_score != null && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('tab');
-                      setActiveWorkspace('track_record');
-                    }}
-                    className="strip-trust-badge"
-                    style={{
-                      color: reliabilityObj.color,
-                      borderColor: `${reliabilityObj.color}40`,
-                      backgroundColor: `${reliabilityObj.color}14`,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <ShieldCheck size={12} />
-                    Trust {Math.round(reliabilityObj.overall_score)}/100 ({reliabilityObj.grade})
-                  </button>
-                )}
-              </div>
-              <div className="strip-actions">
-                <button
-                  type="button"
-                  className="strip-link-btn"
-                  onClick={() => {
-                    triggerHaptic('tab');
-                    setActiveWorkspace('track_record');
-                  }}
-                >
-                  <ShieldCheck size={13} />
-                  Verify Past Results →
-                </button>
-                <button
-                  type="button"
-                  className="strip-link-btn"
-                  onClick={() => {
-                    triggerHaptic('tab');
-                    setActiveWorkspace('explainability');
-                  }}
-                >
-                  <Activity size={13} />
-                  Feature Drivers →
-                </button>
-              </div>
-            </div>
-
-            <motion.div
-              className="dashboard-section"
-              initial={{ opacity: 0.92, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25 }}
-            >
-              <Suspense
-                fallback={
-                  <section className="fintech-card chart-card chart-state" aria-busy="true" role="status">
-                    Preparing OHLC chart…
-                  </section>
-                }
-              >
-                <StockChart
-                  historyData={historyData}
-                  period={period}
-                  onPeriodChange={handlePeriodChange}
-                  loading={loadingHistory}
-                  error={chartError}
-                  onRetry={() => loadStockHistory(selectedSymbol, period)}
-                />
-              </Suspense>
-            </motion.div>
-
-            <motion.div
-              className="dashboard-section"
-              initial={{ opacity: 0.92, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28 }}
-            >
-              <ForecastPanel
-                prediction={prediction}
-                verification={verificationData}
-                onRunPrediction={() => runPrediction(selectedSymbol)}
-                onOpenTrackRecord={() => setActiveWorkspace('track_record')}
-                predicting={predicting}
-                error={forecastError}
-                onRetry={() => runPrediction(selectedSymbol)}
-                symbol={selectedSymbol}
-              />
-            </motion.div>
-          </div>
-        )}
-
-        {/* WORKSPACE 2: Unified Out-of-Time Verification, Trust Score & Research Archive */}
-        {activeWorkspace === 'track_record' && (
-          <div className="workspace-panel" role="tabpanel" aria-label="Track Record and Verification">
-            <motion.div
-              className="dashboard-section"
-              initial={{ opacity: 0.94, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24 }}
-            >
-              <ErrorBoundary title="Previous Predicted Results & Reliability Ledger">
-                <Suspense
-                  fallback={
-                    <section className="fintech-card verification-card" role="status" aria-busy="true">
-                      Loading out-of-time prediction verification & reliability score…
-                    </section>
-                  }
-                >
-                  <VerificationLedgerPanel
-                    symbol={selectedSymbol}
-                    verification={verificationData}
-                    loading={loadingVerification}
-                    error={verificationError}
-                    limit={verifyLimit}
-                    onLimitChange={setVerifyLimit}
-                    onRetry={() => loadVerification(selectedSymbol, verifyLimit)}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </motion.div>
-
-            {/* Collapsible Deep Research Logs (Keeps main Track Record clutter-free) */}
-            <section className="fintech-card research-archive-card">
-              <button
-                type="button"
-                className="research-archive-toggle"
-                aria-expanded={showDeepArchive}
-                onClick={() => {
-                  triggerHaptic('selection');
-                  setShowDeepArchive((prev) => !prev);
-                }}
-              >
-                <div className="archive-toggle-copy">
-                  <span className="section-index" style={{ marginBottom: '2px' }}>ACADEMIC AUDIT & HISTORICAL FOLDS</span>
-                  <strong>Explore Walk-Forward Fold Archives & Legacy Validation Matrix ({selectedSymbol.replace('.NS', '')})</strong>
-                  <small>Contains historical 2020–2026 walk-forward replays, 6-feature legacy benchmarks, and EXP-05/06 prospective logs.</small>
-                </div>
-                <span className="archive-toggle-pill">
-                  <History size={14} />
-                  <span>{showDeepArchive ? 'Hide Archive' : 'Open Archive'}</span>
-                  {showDeepArchive ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                </span>
-              </button>
-
-              {showDeepArchive && (
-                <div className="research-archive-body">
-                  <div className="dashboard-section">
-                    <ErrorBoundary title="Historical Walk-Forward Explorer">
-                      <Suspense
-                        fallback={
-                          <section className="fintech-card" style={{ padding: '24px' }} role="status" aria-busy="true">
-                            Loading historical walk-forward predictions…
-                          </section>
-                        }
-                      >
-                        <HistoricalPredictionExplorer symbol={selectedSymbol} />
-                      </Suspense>
-                    </ErrorBoundary>
-                  </div>
-
-                  <div className="dashboard-section">
-                    <ErrorBoundary title="Legacy 6-Feature Held-Out Benchmark">
-                      <Suspense fallback={null}>
-                        <BenchmarkMatrix metricsData={metricsData} symbol={selectedSymbol} />
-                      </Suspense>
-                    </ErrorBoundary>
-                  </div>
-
-                  {selectedSymbol.trim().toUpperCase() === 'RELIANCE.NS' && (
-                    <>
-                      <div className="dashboard-section">
-                        <ErrorBoundary title="Prospective EXP-05/06 Track Record">
-                          <Suspense fallback={null}>
-                            <ForecastAccuracyPanel symbol={selectedSymbol} />
-                          </Suspense>
-                        </ErrorBoundary>
-                      </div>
-                      <div className="dashboard-section">
-                        <ErrorBoundary title="Prospective Research Model Comparison">
-                          <Suspense fallback={null}>
-                            <ResearchComparisonPanel symbol={selectedSymbol} />
-                          </Suspense>
-                        </ErrorBoundary>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {/* WORKSPACE 3: AI Brain, Live Feature Sensitivity & Paper Architecture */}
-        {activeWorkspace === 'explainability' && (
-          <div className="workspace-panel" role="tabpanel" aria-label="AI Brain and Explainability">
-            <div className="dashboard-section">
-              <ErrorBoundary title="Feature Sensitivity Analysis">
-                <Suspense
-                  fallback={
-                    <section className="fintech-card explainability-card" role="status" aria-busy="true">
-                      Preparing feature sensitivity analysis…
-                    </section>
-                  }
-                >
-                  <FeatureExplainabilityPanel symbol={selectedSymbol} />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-
-            <div className="dashboard-section">
-              <ErrorBoundary title="Neural Architecture & Ablation Visualizer">
-                <Suspense
-                  fallback={
-                    <section className="fintech-card cnn-lstm-explainer-card" role="status" aria-busy="true">
-                      Loading neural architecture visualizer…
-                    </section>
-                  }
-                >
-                  <CnnLstmExplainer />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          </div>
-        )}
-      </main>
-
-      <footer className="site-footer">
-        <div>
-          <strong>StockSense AI</strong>
-          <span>Academic market research · {new Date().getFullYear()}</span>
-        </div>
-        <div>
-          <span>FastAPI research service</span>
-          <span>Yahoo Finance market feed</span>
-          <span>CNN–LSTM & GRU models</span>
-        </div>
-      </footer>
-
-      <Suspense fallback={null}>
-        <ArchitectureModal isOpen={isArchitectureOpen} onClose={() => setIsArchitectureOpen(false)} />
-        <PlainEnglishGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
-      </Suspense>
-    </div>
-  );
+function Spark({rows}) {
+  const v=rows.map(r=>r.close),lo=Math.min(...v),span=Math.max(...v)-lo||1
+  return <svg className={'spark '+tone(v.at(-1)-v[0])} viewBox="0 0 72 32" aria-hidden>
+    <polyline points={v.map((x,i)=>[i*72/(v.length-1),29-(x-lo)*26/span].join(',')).join(' ')} stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round"/>
+  </svg>
 }
+function Watchlist({code,select,watch,update,quotes}) {
+  const [edit,setEdit]=useState(false)
+  function move(s,i){
+    const copy=watch.filter(k=>k!==s)
+    copy.splice(i,0,s);update(copy)
+  }
+  return <aside>
+    <div className="between"><h2>Watchlist</h2><button className="icon" aria-label="Edit watchlist" aria-pressed={edit} onClick={()=>setEdit(!edit)}>{edit?<X/>:<SlidersHorizontal/>}</button></div>
+    <div className="list">{watch.map((s,i)=>{
+      const rows=quotes[s]?.rows, last=rows?.at(-1),prev=rows?.at(-2)
+      const change=prev?(last.close/prev.close-1)*100:0
+      return <div className={'watch '+(s===code?'selected':'')} key={s}>
+        <button onClick={()=>select(s)} title={last?day(last.date):s}>
+          <span><strong>{s}</strong><small>{last?day(last.date).slice(0,6):'NSE'}</small></span>
+          {!edit && last && <><Spark rows={rows}/><span className="right">{last.close.toFixed(2)}<small className={tone(change)}>{pct(change)}</small></span></>}
+        </button>
+        {edit && <><button aria-label={'Move '+s+' up'} disabled={!i} onClick={()=>move(s,i-1)}><ArrowUp/></button><button aria-label={'Move '+s+' down'} disabled={i===watch.length-1} onClick={()=>move(s,i+1)}><ArrowDown/></button><button aria-label={'Remove '+s} onClick={()=>update(watch.filter(k=>k!==s))}><X/></button></>}
+      </div>
+    })}</div>
+    {watch.length<codes.length && <div className="add">{codes.filter(s=>!watch.includes(s)).map(s=><button key={s} onClick={()=>update([...watch,s])}>+ {s}</button>)}</div>}
+    <small className="asideNote">Dated closes · Updates on selection<br/>Watchlist saved on this device</small>
+  </aside>
+}
+function Forecast({state,example,open,retry}) {
+  const f=state.data||example
+  const archived=!state.data||state.error||state.pending||f?.data_status==='CACHED'
+  return <section className="forecast">
+    <div className="between"><h2>Next close</h2><span className="tag">CNN-LSTM</span></div>
+    {state.pending && <p role="status">{state.waking?'Backend starting · retrying…':'Updating forecast…'}</p>}
+    {state.error && <p role="alert">{state.error} <button onClick={retry}>Retry</button></p>}
+    {f && <>
+      <small>{archived?'Saved estimate · ':''}{day(f.target_date)}</small>
+      <div className="number">{money(f.predicted_close)}</div>
+      <strong className={tone(f.expected_change)}>{f.expected_change>0?'+':''}{money(f.expected_change)} ({pct(f.expected_change_pct)})</strong>
+      <div className="row"><span>{day(f.latest_completed_session)} close</span>{money(f.last_close)}</div>
+      <div className="row"><span>Mean absolute error</span>{money(f.metrics.mae)}</div>
+      <div className="row"><span>Previous-close error</span>{money(f.baseline_mae)}</div>
+      <p>Over {f.test_count} test sessions, the model had {f.metrics.mae<f.baseline_mae?'lower':'higher or equal'} average error than carrying forward the last close.</p>
+      {Math.abs(f.expected_change)<f.metrics.mae && <p className="caution">The estimated move is smaller than the model’s average error.</p>}
+      {f.out_of_range && <p className="caution">Recent prices extend beyond the training range.</p>}
+      <button className="action" onClick={open}>Inspect backtest <ArrowUpRight/></button>
+    </>}
+  </section>
+}
+export default function App(){
+  const initial=stored('ticker','RELIANCE')
+  const [code,setCode]=useState(codes.includes(initial)?initial:'RELIANCE')
+  const [theme,setTheme]=useState(stored('theme','dark'))
+  const [watch,setWatch]=useState(()=>{const w=stored('watch',codes);return Array.isArray(w)?[...new Set(w.filter(s=>codes.includes(s)))]:codes})
+  const [tab,setTab]=useState('Market'),[query,setQuery]=useState(''),[search,setSearch]=useState(false)
+  const [revision,refresh]=useState(0),[demo,setDemo]=useState(null),[quotes,setQuotes]=useState({})
+  const symbol=code+'.NS'
+  const chart=useResource('/dashboard/'+symbol,revision,true)
+  const prediction=useResource('/predictions/'+symbol+'/latest?pipeline_version='+version,revision,true)
+  const retry=()=>refresh(x=>x+1)
+  useEffect(()=>{save('ticker',code);save('watch',watch);save('theme',theme)},[code,watch,theme])
+  useEffect(()=>{fetch('/demo/index.json').then(r=>r.json()).then(x=>setQuotes(q=>({...x,...q}))).catch(()=>{})},[])
+  useEffect(()=>{
+    const a=new AbortController()
+    fetch('/demo/'+code+'.json',{signal:a.signal}).then(r=>r.json()).then(setDemo).catch(()=>{})
+    return ()=>a.abort()
+  },[code])
+  useEffect(()=>{if(chart.data?.symbol===symbol)setQuotes(q=>({...q,[code]:{rows:chart.data.data.slice(-25)}}))},[chart.data,symbol])
+  const history=chart.data||(demo?.symbol===symbol?demo:null)
+  const last=history?.data.at(-1)
+  function select(s){setCode(s);setQuery('');setSearch(false)}
+  const matches=codes.filter(s=>(s+' '+names[s]).toLowerCase().includes(query.trim().toLowerCase()))
+  return <div className="app" data-theme={theme}>
+    <header><div className="top">
+      <div className="brand"><Activity/>StockSense <b>AI</b></div>
+      <nav>{tabs.map(([t,Icon])=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}><Icon/>{t}</button>)}</nav>
+      <div className="search" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setSearch(false)}}>
+        <Search/><input aria-label="Search stocks" placeholder="Search NSE stocks" value={query} onChange={e=>setQuery(e.target.value)} onFocus={()=>setSearch(true)} onKeyDown={e=>{if(e.key==='Escape')setSearch(false);if(e.key==='Enter'&&matches.length)select(matches[0])}}/>
+        {search && <div className="results">{matches.map(s=><button key={s} onClick={()=>select(s)}>{s}<small>{names[s]}</small></button>)}{!matches.length&&'No matching stock'}</div>}
+      </div>
+      <button className="icon" aria-label="Toggle theme" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button>
+    </div></header>
+    <div className="layout">
+      <Watchlist {...{code,select,watch,quotes}} update={setWatch}/>
+      <main>
+        <div className="between headline">
+          <div><div className="eyebrow">NSE &nbsp; / &nbsp; {code} &nbsp; · &nbsp; INR</div>
+          <h1>{names[code]} <button aria-label="Toggle favorite" aria-pressed={watch.includes(code)} onClick={()=>setWatch(watch.includes(code)?watch.filter(k=>k!==code):[...watch,code])}><Star/></button></h1></div>
+          <div className="status"><span>{chart.data&&!chart.error?'Market '+history.market_status.toLowerCase():'Saved data'}</span><button className="icon" aria-label="Refresh data" onClick={retry}><RefreshCw/></button></div>
+        </div>
+        {(chart.error||chart.waking||history?.stale||!chart.data)&&<div className="notice" role="status">{chart.error||(chart.waking?'Backend starting · retrying…':chart.pending?'Updating market data…':'Source delayed.')} {last&&'Showing saved prices through '+day(last.date)+'.'} <button onClick={retry}>Retry</button></div>}
+        {tab==='Market'?<>
+          <div className="workspace">
+            <section className="chart">
+              {last?<><div className="quote"><span className="number">{money(last.close)}</span><strong className={tone(history.change_pct)}>{pct(history.change_pct)}</strong><small>1 day</small></div>
+              <small>{day(last.date)} · {history.source}</small>
+              <PriceChart key={code} rows={history.data} theme={theme}/></>:<p>Price history {chart.pending?'loading…':'unavailable'}</p>}
+            </section>
+            <Forecast state={prediction} example={demo?.symbol===symbol?demo.example:null} open={()=>setTab('Backtest')} retry={retry}/>
+          </div>
+          {last&&<section className="stats">{[['Open',money(last.open)],['High',money(last.high)],['Low',money(last.low)],['Previous close',money(history.previous_close)],['Volume',last.volume.toLocaleString('en-IN')],['20-day mean',money(last.ma20)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</section>}
+        </>:<Suspense fallback={<p>Opening analysis…</p>}><Research key={symbol} {...{symbol,tab,theme,revision,retry}}/></Suspense>}
+        <footer>Educational forecasts · Prices may be delayed · No trading advice {history&&<> · Data retrieved {new Date(history.as_of).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})} IST</>}</footer>
+      </main>
+    </div>
+  </div>
+}
+

@@ -31,7 +31,10 @@ class MarketStatusService:
         "2026-11-10",  # Diwali Balipratipada
         "2026-11-24",  # Gurunanak Jayanti
         "2026-12-25",  # Christmas
-        # Fixed early-2027 NSE holidays
+        "2026-01-15",
+        # https://nsearchives.nseindia.com/content/circulars/CMTR78111.pdf
+        "2027-03-10", "2027-03-22", "2027-04-15", "2027-04-19",
+        "2027-05-17", "2027-06-16", "2027-10-29",
         "2027-01-26",  # Republic Day
         "2027-03-26",  # Good Friday
         "2027-04-14",  # Dr. Baba Saheb Ambedkar Jayanti
@@ -51,6 +54,8 @@ class MarketStatusService:
         return d.strftime("%Y-%m-%d") in self.NSE_HOLIDAYS_2026
 
     def is_trading_day(self, d: datetime.date) -> bool:
+        if d == datetime.date(2026, 2, 1):
+            return True
         # Weekend: 5=Saturday, 6=Sunday
         if d.weekday() >= 5:
             return False
@@ -73,7 +78,7 @@ class MarketStatusService:
         current_date = dt.date()
 
         # Check weekend
-        if current_date.weekday() >= 5:
+        if current_date.weekday() >= 5 and not self.is_trading_day(current_date):
             return "WEEKEND"
 
         # Check official holiday
