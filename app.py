@@ -26,7 +26,7 @@ import uvicorn
 
 from backend.main import app as fastapi_app
 from backend.services.market_status_service import market_status_service
-from backend.services.price_service import forecast
+from backend.services.selected import current as forecast
 
 
 def _ensure_hf_lfs_hydrated() -> None:

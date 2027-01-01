@@ -14,6 +14,15 @@ def get(path):
 
 
 def check(s):
+    current=get("/forecast/"+s)
+    study=get("/research/"+s)
+    history=get("/forecast/"+s+"/history")
+    assert current["predicted_close"]>0 and current["symbol"]==s
+    assert study["model_hash"]==history["model_hash"] and len(study["metrics"])==11
+    if current["recorded"]:
+        assert current["predicted_close"]==history["records"][0]["predicted_close"]
+    bars=get("/market/"+s+"/candles?period=1D")
+    assert bars["interval"]=="5m" and len(bars["data"])>=1 and bars["observed_at"]
     data=get("/dashboard/"+s)
     assert data["symbol"]==s and len(data["data"])>50
     pred=get("/predictions/"+s+"/latest"+version)
@@ -24,7 +33,7 @@ def check(s):
     book=get("/predictions/"+s+"/records?inputs=true")
     assert book["scope"]=="prospective" and book["symbol"]==s
     assert book["model_hash"]==pred["model_hash"]==report["model_hash"]
-    assert book["records"] and all(len(r["inputs"])==30 for r in book["records"])
+    assert book["records"] and all(len(r["inputs"]) in (30,60) for r in book["records"])
     assert len({r["target_date"] for r in book["records"]})==len(book["records"])
     assert book["summary"]["count"]==sum(r["status"]=="settled" and r["current_model"] for r in book["records"])
     for r in book["records"]:
@@ -41,6 +50,7 @@ def check(s):
 
 
 assert get("/system/health")["status"]=="healthy"
+assert len(get("/market/overview")["quotes"])==6
 ready=get("/system/ready")
 assert ready["status"]=="ready" and len(ready["price_models"])==6, ready
 with ThreadPoolExecutor(max_workers=2) as pool:

@@ -9,8 +9,8 @@ export default defineConfig({
     name: 'published-evaluation-reports',
     apply: 'build',
     generateBundle() {
-      for (const study of ['current', 'paper']) {
-        const dir = new URL('../models_price/' + study + '/', import.meta.url);
+      for (const study of ['current', 'paper','rolling']) {
+        const dir = new URL(study==='rolling'?'../models_study/':'../models_price/' + study + '/', import.meta.url);
         for (const symbol of readdirSync(dir).filter(name=>name.endsWith('.NS'))) {
           this.emitFile({type:'asset', fileName:'reports/'+study+'/'+symbol+'.json',
             source: readFileSync(new URL(symbol+'/report.json', dir))});

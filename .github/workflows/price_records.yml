@@ -34,7 +34,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-test.txt
       - name: Install recording dependencies
-        run: pip install pandas==2.2.3 numpy==2.2.4 httpx==0.28.1 pytz==2025.2 fastapi==0.116.1 keras==3.11.2 tensorflow-cpu==2.20.0
+        run: pip install pandas==2.2.3 numpy==2.2.4 httpx==0.28.1 pytz==2025.2 fastapi==0.116.1 xgboost-cpu==3.0.4
       - name: Record and settle the six stocks
         id: record
         run: python -m scripts.record_price

@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StockSense AI | Project defense</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1924;color:#eef5f7;font:clamp(16px,min(2vw,3.5vh),34px)/1.42 Arial,sans-serif}section{padding:7vh 9vw 14vh;min-height:100vh;display:flex;flex-direction:column;justify-content:center}small,th{color:#61e6be}h1{font-size:1.95em;line-height:1.08;margin:.55em 0}p{margin:.45em 0}p:last-child{font-size:.75em;color:#bdd1da}table{font-size:.74em;border-collapse:collapse;text-align:right}td,th{padding:.38em .15em;border-bottom:1px solid #375262}td:first-child,th:first-child{text-align:left}nav{position:fixed;bottom:3vh;right:9vw}button{background:#163446;color:white;border:0;padding:12px 20px;cursor:pointer}button:disabled{opacity:.45}[hidden]{display:none}@media print{nav{display:none}section[hidden]{display:flex}section{break-after:page;color:#102636}small,th,p:last-child{color:#145950}@page{size:landscape;margin:0}}
+</style>
+<section ><small>STOCKSENSE AI &nbsp; / &nbsp; 1 of 8</small><h1>StockSense AI</h1><p>Can a CNN-LSTM predict tomorrow’s closing price more accurately than today’s close?</p><p>Six NSE stocks • Historical evaluation through 1 January 2027</p></section>
+<section hidden><small>STOCKSENSE AI &nbsp; / &nbsp; 2 of 8</small><h1>Two clocks keep the forecast accountable</h1><p>The dashboard displays delayed five-minute candles. The model uses daily bars from completed sessions only.</p><p>Before the next open, the recorder saves the price, target date, inputs and model identity. After the close, it checks the observed price and appends the outcome.</p></section>
+<section hidden><small>STOCKSENSE AI &nbsp; / &nbsp; 3 of 8</small><h1>What the network learns</h1><p>A convolution extracts short patterns from 30 sessions. An LSTM combines them across time. Three independently seeded networks contribute to the estimate.</p><p>The main experiment predicts the return. A second variant predicts the change in rupees. The archive retains the paper-inspired direct closing-price experiment.</p></section>
+<section hidden><small>STOCKSENSE AI &nbsp; / &nbsp; 4 of 8</small><h1>Eleven candidates face the same dates</h1><p>Each round fits the scaler and model using earlier observations, selects an epoch on validation data, then predicts a later block.</p><p>Five stocks have five 120-session test blocks. Ather has three 30-session blocks. The baseline repeats the latest completed close.</p></section>
+<section hidden><small>STOCKSENSE AI &nbsp; / &nbsp; 5 of 8</small><h1>Only two stocks qualified for a trained model</h1><table><tr><th>Stock<th>Selection<th>MAE (₹)<th>Baseline (₹)<th>Direction</tr><tr><td>HDFC Bank<td>Price CNN-LSTM<td>7.996<td>8.004<td>51.2%</tr><tr><td>Infosys<td>XGBoost<td>18.599<td>18.665<td>48.7%</tr><tr><td>Ather<td>Previous close<td>34.733<td>34.733<td>—</tr><tr><td>ICICI Bank<td>Previous close<td>12.267<td>12.267<td>—</tr><tr><td>Reliance<td>Previous close<td>13.307<td>13.307<td>—</tr><tr><td>TCS<td>Previous close<td>34.217<td>34.217<td>—</tr></table><p>Mean absolute error measures the average miss in rupees. A dash means no directional call.</p></section>
+<section hidden><small>STOCKSENSE AI &nbsp; / &nbsp; 6 of 8</small><h1>The gains are small</h1><p>Historical error fell by 0.10% for HDFC Bank and 0.35% for Infosys. Both had balanced direction accuracy near 50%.</p><p>Selection used these same test blocks. The comparison may overstate future performance. The recorded series provides a separate check.</p></section>
+<section hidden><small>STOCKSENSE AI &nbsp; / &nbsp; 7 of 8</small><h1>How to verify a forecast</h1><p>Open History → Recorded to inspect a saved forecast. Check its timestamp, inputs, target and actual close. Export the CSV.</p><p>Use Simulation for historical errors and Research for the full comparison. Check the timestamp before using any market quote.</p></section>
+<section hidden><small>STOCKSENSE AI &nbsp; / &nbsp; 8 of 8</small><h1>What would change the conclusion?</h1><p>Keep the selected models fixed. Collect more pre-open forecasts and compare their errors with the same-day baseline errors.</p><p>A repeatable reduction in error across fresh sessions would strengthen the evidence. The current results do not establish dependable direction prediction.</p></section>
+<nav><button id="prev">← Previous</button> <button id="next">Next →</button></nav>
+<script>
+let i=0
+const slides=document.querySelectorAll('section')
+function show(n){
+ i=Math.max(0,Math.min(slides.length-1,n))
+ slides.forEach((s,k)=>s.hidden=k!==i)
+ prev.disabled=!i
+ next.disabled=i===slides.length-1
+ window.scrollTo(0,0)
+}
+prev.onclick=()=>show(i-1)
+next.onclick=()=>show(i+1)
+onkeydown=e=>{if(e.key==='ArrowRight')show(i+1);if(e.key==='ArrowLeft')show(i-1)}
+show(0)
+</script></html>

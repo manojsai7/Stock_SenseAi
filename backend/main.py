@@ -110,6 +110,8 @@ app.include_router(health_router, prefix="/api/system")
 app.include_router(stock_router, prefix=settings.API_V1_PREFIX)
 app.include_router(prediction_router, prefix=settings.API_V1_PREFIX)
 app.include_router(research_router, prefix=settings.API_V1_PREFIX)
+from backend.api.market_routes import router as market_router
+app.include_router(market_router, prefix=settings.API_V1_PREFIX)
 
 
 # Serve Frontend static build if it exists

@@ -1,0 +1,12 @@
+{
+  "url": "https://query1.finance.yahoo.com/v8/finance/chart/ICICIBANK.NS?interval=1d&period1=1420050600&period2=1798828200&events=div,splits",
+  "splits": {
+    "1497930300": {
+      "date": 1497930300,
+      "numerator": 11,
+      "denominator": 10,
+      "splitRatio": "11:10"
+    }
+  },
+  "retrieved": "2027-01-01T15:14:48.908Z"
+}

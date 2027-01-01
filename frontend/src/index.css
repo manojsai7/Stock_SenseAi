@@ -148,3 +148,16 @@ nav button{font-size:13px;flex:1}
 .research a{font-size:12px}
 }
 @media(max-width:420px){.search input{font-size:12px}.search{padding:0 6px;gap:4px}.search svg{display:none}nav button{padding:8px 2px;font-size:11px}.brand{gap:7px}.segments button{padding-inline:7px}}
+
+
+.flow{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.flow strong{background:var(--tint);color:var(--green);padding:10px;border-radius:8px}
+.research summary{cursor:pointer;color:var(--green)}
+.workspace .tag{max-width:55%}
+@media(max-width:875px){
+.workspace{grid-template-columns:minmax(0,1fr)}
+.workspace .forecast{grid-row:1}
+.forecast .number{font-size:29px}
+.segments{flex-wrap:wrap}
+.research .between{flex-wrap:wrap}
+}

@@ -11,6 +11,8 @@ RUN npm ci
 
 # Build static React production bundle
 COPY frontend/ ./
+COPY models_price/ /app/models_price/
+COPY models_study/ /app/models_study/
 RUN npm run build
 
 # ============================================================
@@ -49,6 +51,7 @@ COPY models_storage_stationary/ ./models_storage_stationary/
 COPY models_storage_v2/ ./models_storage_v2/
 COPY models_storage_v3/ ./models_storage_v3/
 COPY models_price/ ./models_price/
+COPY models_study/ ./models_study/
 COPY experiments/ ./experiments/
 COPY data/ ./data/
 COPY research/ ./research/

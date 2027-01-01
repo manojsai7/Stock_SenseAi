@@ -1,18 +1,14 @@
 # StockSense AI
 
-A final-year deep learning project for six NSE equities. Explore daily OHLCV prices and one CNN-LSTM estimate of the next trading session’s close. Inspect the held-out predictions behind each error measure.
+A next-session close study for six NSE stocks. The CNN-LSTM is the main research question. The dashboard displays one forecast per session and keeps every issued price intact.
 
-[Dashboard](https://stock-sense-ai-phi.vercel.app/) · [Hugging Face Space](https://huggingface.co/spaces/legitmaster/stocksense-ai) · [API readiness](https://legitmaster-stocksense-ai.hf.space/api/system/ready) · [Jury walkthrough and results](research/PRICE_STUDY.md)
+[Dashboard](https://stock-sense-ai-phi.vercel.app/) · [Hugging Face](https://huggingface.co/spaces/legitmaster/stocksense-ai) · [Final results and viva](research/FINAL_STUDY.md) · [Defense slides](https://stock-sense-ai-phi.vercel.app/defense.html) · [Colab](https://colab.research.google.com/github/manojsai7/Stock_SenseAi/blob/master/notebooks/StockSense_Final.ipynb)
 
-## Reading the dashboard
+- **Market** shows five-minute bars, feed freshness, daily quotes and one next close. Watchlist preferences stay in this browser.
+- **History** separates recorded forecasts, rolling simulations and daily closes. Inspect each record and export outcomes as CSV.
+- **Research** compares eleven candidates and keeps the [original direct-price experiment](research/PRICE_STUDY.md) in the archive.
 
-- **Market** displays the latest available price, volumes, MA20, next-close estimate and historical error. Watchlists, order, theme and selected ticker stay in this browser.
-- **Records** shows what was saved before trading, exact input timestamps, original estimates, verified outcomes, missed sessions and CSV export. [See the accountability audit](research/ACCOUNTABILITY.md).
-- **Backtest** overlays historical actual and predicted closes. Download the JSON report to check each prediction.
-- **Compare** ranks previous close, KNN, LSTM and CNN-LSTM on identical dates. Experimental V1, V2 and V3 return models have their own section.
-- **Method** explains preprocessing, training, chronological splits and validation loss. Select the 2019–24 study for a separate paper-period experiment. Ather has a shorter listing history.
-
-The current CNN-LSTM beat the previous close on mean absolute error for two of six stocks. A small forecast change can be much smaller than a typical error. These estimates are educational and provide no guarantee of market direction.
+Two trained models qualified, with historical error reductions below 0.4%. Four stocks use the previous close. Live predictive accuracy remains unproven.
 
 ## Run locally
 
@@ -35,15 +31,20 @@ React / Vite on Vercel
   ├─ Dated dashboard snapshots and downloadable evaluation reports
   └─ /api → FastAPI mounted with Gradio on Hugging Face
        ├─ Daily Yahoo chart → validated candles → price + MA20 + volume
-       ├─ Completed sessions → train-only scaler → CNN-LSTM → INR
+       ├─ Completed sessions → selected estimator → next close in INR
        └─ Saved evaluations and isolated earlier research services
 ```
 
-The dashboard requests `pipeline_version=cnn-lstm-price-v1` explicitly. Unversioned older prediction calls retain their original behavior. The existing EXP-05 and EXP-06 studies, slides and release notes describe the earlier return-model system. Their results and logs stay separate. See the [archived README](https://github.com/manojsai7/Stock_SenseAi/blob/e444449/README.md) for earlier workflows.
+The dashboard requests /forecast/{symbol}. The legacy price experiment uses `pipeline_version=cnn-lstm-price-v1`. Unversioned older prediction calls retain their original behavior. The existing EXP-05 and EXP-06 studies, slides and release notes describe the earlier return-model system. Their results and logs stay separate. See the [archived README](https://github.com/manojsai7/Stock_SenseAi/blob/e444449/README.md) for earlier workflows.
 
 | GET route under /api | Purpose |
 | --- | --- |
 | /system/health and /system/ready | Process health, artifact coverage and observed feed sources |
+| /market/overview and /market/{symbol}/candles?period=1D | Watchlist and delayed bars |
+| /forecast/{symbol} | Issued estimate or labelled provisional estimate |
+| /forecast/{symbol}/history?inputs=true | Recorded predictions and evidence |
+| /forecast/{symbol}/performance | Recorded and simulated statistics |
+| /research/{symbol} | Rolling validation report and per-date results |
 | /stocks | Available symbols and price forecast support |
 | /dashboard/{symbol} | Shared daily series, quote, data age and section availability |
 | /predictions/{symbol}/latest?pipeline_version=cnn-lstm-price-v1 | Next close, completed input date and benchmark |
@@ -56,7 +57,7 @@ The chart and prediction share a 45-second per-symbol cache. If Yahoo is unavail
 
 ## Reproduce and validate
 
-Use the committed data to reproduce this study. To collect a new release, run `node scripts/price_data.mjs` after market close in a separate working copy. Check corporate actions and data exclusions before training. This replaces the price snapshots. The other studies are independent.
+To reproduce the rolling study, install torch==2.8.0 in the test environment and run `python -m scripts.train_study`. Use the committed data. The commands below retrain the archived direct-price model. To collect a new release, run `node scripts/price_data.mjs` after market close in a separate working copy. Check corporate actions and data exclusions before training. This replaces the price snapshots. The other studies are independent.
 
 ```powershell
 .venv/Scripts/python -m scripts.train_price
@@ -74,4 +75,4 @@ Vercel builds the frontend from the repository root. Leave VITE_API_BASE_URL uns
 
 After publishing, check the GitHub sync job, Space runtime, readiness of all six stocks and browser smoke tests. For rollback restore the last verified code, model, report and snapshot set together and redeploy both hosts. The pre-upgrade reference is e444449.
 
-Data supplied by Yahoo Finance. Charts use [TradingView Lightweight Charts](https://www.tradingview.com/) and Plotly. Training uses TensorFlow and Keras.
+Data supplied by Yahoo Finance. Charts use [TradingView Lightweight Charts](https://www.tradingview.com/) and Plotly. The rolling study uses PyTorch, scikit-learn and XGBoost. The archive uses TensorFlow and Keras.

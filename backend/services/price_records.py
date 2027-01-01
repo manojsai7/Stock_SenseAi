@@ -34,7 +34,8 @@ def validate_issue(event):
     base = event["latest_completed_session"]
     inputs = event["inputs"]
     dates = [r["Date"] for r in inputs]
-    if not (event["pipeline_version"] == VERSION and event["data_status"] == "UPDATED"
+    from ml.study import VERSION as selected_version
+    if not (event["pipeline_version"] in (VERSION,selected_version) and event["data_status"] == "UPDATED"
             and event["data_provider_source"]=="Yahoo Finance"
             and boundary(base,16) <= source <= t < boundary(target,9)
             and t-source < timedelta(minutes=5)
@@ -42,12 +43,12 @@ def validate_issue(event):
             and market.is_trading_day(date.fromisoformat(base))
             and str(market.get_next_trading_day(date.fromisoformat(base))) == target
             and event["train_end"] < event["validation_end"] < target
-            and len(dates)==WINDOW and dates==sorted(set(dates))
+            and len(dates)==event["input_count"] and dates==sorted(set(dates))
             and dates[-1]==base and dates[0]==event["input_start"]
             and all(positive(row[k]) for row in inputs for k in FEATURES)
             and round(inputs[-1]["Close"],2)==event["last_close"]
             and positive(event["predicted_close"]) and len(event["model_hash"])==64
-            and event["input_count"]==WINDOW):
+            and event["input_count"] in ([WINDOW] if event["pipeline_version"]==VERSION else [30,60])):
         raise ValueError("Invalid timing, model or input history")
 
 
@@ -87,7 +88,7 @@ def append(event):
         f.write(json.dumps(event,allow_nan=False,separators=(",",":"))+"\n")
 
 
-def record(symbol):
+def record(symbol,predictor=None):
     rows = load(symbol)
     now = market.get_current_time()
     completed = market.get_latest_completed_trading_day(now)
@@ -120,7 +121,7 @@ def record(symbol):
         append(dict(event="settled",symbol=symbol,target_date=day,actual=actual,
                     observed_date=day,checked_at=stamp,source=source))
     if issue:
-        event = prices.forecast(symbol, include_inputs=True)
+        event = (predictor or prices.forecast)(symbol, include_inputs=True)
         if event["target_date"]!=target or event["symbol"]!=symbol:
             raise ValueError("Session changed during processing")
         validate_issue(event)
@@ -140,7 +141,7 @@ def score(row):
     sign = lambda x: (x>0)-(x<0)
     return dict(status="settled",signed_error=diff,absolute_error=err,
                 percentage_error=100*err/actual,baseline_error=naive,
-                direction_correct=sign(prediction-base)==sign(actual-base),
+                direction_correct=None if row.get('model_name')=='Previous close' else sign(prediction-base)==sign(actual-base),
                 result="win" if err<naive else "tie" if err==naive else "loss")
 
 
@@ -155,12 +156,12 @@ def missing_sessions(rows):
     return missing
 
 
-def history(symbol, inputs=False):
+def history(symbol, inputs=False, active=None):
     try:
         rows = load(symbol)
     except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:
         raise HTTPException(503,"Forecast records failed validation.") from exc
-    current = prices.report(symbol)["model_hash"] if prices.ready(symbol) else None
+    current = active or (prices.report(symbol)["model_hash"] if prices.ready(symbol) else None)
     records = []
     for day in sorted(rows,reverse=True):
         r = rows[day]
@@ -177,7 +178,7 @@ def history(symbol, inputs=False):
                        baseline_mae=mean(r["baseline_error"] for r in settled),
                        rmse=math.sqrt(mean(r["signed_error"]**2 for r in settled)),
                        mape=mean(r["percentage_error"] for r in settled),
-                       direction=100*mean(r["direction_correct"] for r in settled),
+                       direction=None if settled[0]['direction_correct'] is None else 100*mean(r["direction_correct"] for r in settled),
                        wins=sum(r["result"]=="win" for r in settled),
                        ties=sum(r["result"]=="tie" for r in settled))
     return dict(symbol=symbol,scope="prospective",model_hash=current,summary=summary,records=records,

@@ -10,13 +10,25 @@ index = json.loads((root/"frontend/public/demo/index.json").read_text())
 assert sorted(index)==sorted(symbols)
 for ticker in symbols:
     sym=ticker+".NS"
+    folder=root/"models_study"/sym
+    meta=json.loads((folder/"model.json").read_text())
+    study=json.loads((folder/"report.json").read_text())
+    assert meta["symbol"]==study["symbol"]==sym
+    for f,h in {**meta["files"],"report.json":meta["report_hash"]}.items():
+        assert hashlib.sha256((folder/f).read_bytes()).hexdigest()==h
+    rows=study["ledger"]
+    assert len(rows)==study["test_count"]==len(set(r["date"] for r in rows))
+    assert all(s["train_end"]<s["validation_end"]<s["test_start"]<=s["test_end"] for s in study["splits"])
+    for name,score in study["metrics"].items():
+        assert abs(statistics.mean(abs(r["actual"]-r[name]) for r in rows)-score["mae"])<1e-6
+    assert min((v["mae"],k) for k,v in study["metrics"].items() if v["eligible"])[1]==meta["name"]==study["selected"]
     issued, settled = set(), set()
     for line in (root/"data/price_records"/(sym+".jsonl")).read_text().splitlines():
         row=json.loads(line)
         assert row["symbol"]==sym
         day=row["target_date"]
         if row["event"]=="issued":
-            assert day not in issued and len(row["inputs"])==30 and "actual" not in row
+            assert day not in issued and len(row["inputs"]) in (30,60) and "actual" not in row
             assert row["latest_completed_session"]==row["inputs"][-1]["Date"]<day
             issued.add(day)
         else:

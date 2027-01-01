@@ -1,5 +1,6 @@
 # Tested direct dependency versions; includes backend runtime dependencies.
 fastapi==0.116.1
+xgboost==3.0.4
 httpx==0.28.1
 keras==3.11.2
 matplotlib==3.10.5
