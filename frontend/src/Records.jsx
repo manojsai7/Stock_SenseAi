@@ -46,11 +46,11 @@ function Receipt({r,symbol}){
     <div className="row"><span>{r.input_count} completed sessions</span>{day(r.input_start)} – {day(r.latest_completed_session)}</div>
     <div className="row"><span>Model</span>{r.pipeline_version} · {r.model_name||'CNN-LSTM'} · {r.current_model?'Current':'Archived'}</div>
     <details><summary>Audit details and raw inputs</summary>
-      <p>Training through {day(r.train_end)}. Validation through {day(r.validation_end)}. {r.out_of_range?'Prices outside the training range.':'Prices within the training range.'}</p>
+      <p>Training through {day(r.train_end)}. Validation through {day(r.validation_end)}. {r.calibration_end?'Range calibration through '+day(r.calibration_end)+'.':r.out_of_range?'Prices outside the training range.':'Prices within the training range.'}</p>
       <small>Model or manifest SHA-256</small><code>{r.model_hash}</code>
       <p>Each issue includes its {r.input_count} OHLCV and MA20 rows. Outcomes are appended separately. Check publication dates in the repository history.</p>
       <a href={'https://github.com/manojsai7/Stock_SenseAi/commits/master/data/price_records/'+symbol+'.jsonl'} target="_blank" rel="noreferrer">View file history <ExternalLink/></a>
-      <a href={'/api/predictions/'+symbol+'/records?inputs=true'} target="_blank" rel="noreferrer">Full input data (JSON) <ExternalLink/></a>
+      <a href={'/api/forecast/'+symbol+'/history?inputs=true'} target="_blank" rel="noreferrer">Full input data (JSON) <ExternalLink/></a>
     </details>
   </section>
 }

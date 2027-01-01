@@ -44,7 +44,7 @@ export default function PriceChart({rows:daily,theme,symbol,revision}) {
     <div className="tools"><div className="segments">{['1D','1W','1M','3M','6M','1Y','5Y'].map(k=><button key={k} aria-pressed={range===k} onClick={()=>setRange(k)}>{k}</button>)}</div>
     <div className="segments"><button aria-pressed={!line} onClick={()=>setLine(false)}>Candles</button><button aria-pressed={line} onClick={()=>setLine(true)}>Line</button></div></div>
     {intra&&<small className={bars.error||bars.data?.stale?'caution':''}>{bars.data?
-      `5 min · Latest bar ${day(rows.at(-1).date)} ${ist(rows.at(-1).time)} IST · ${bars.error||bars.data.stale?'Stale feed':'Delay unknown'} · Fetched ${ist(Date.parse(bars.data.retrieved_at)/1000)} IST`:
+      `5 min · Latest bar ${day(rows.at(-1).date)} ${ist(rows.at(-1).time)} IST · ${bars.error||bars.data.stale?'Stale feed':bars.data.delay_minutes==null?'Delay unknown':'Provider delay '+bars.data.delay_minutes+' min'} · Fetched ${ist(Date.parse(bars.data.retrieved_at)/1000)} IST`:
       (bars.error?'Intraday unavailable':'Loading intraday')+' · Showing 60 daily closes'}</small>}
     <div className="legend"><button aria-pressed={average} onClick={()=>setAverage(!average)}>━ MA20</button>{day(d.date)} {d.time?ist(d.time)+' IST':''} · O {d.open} · H {d.high} · L {d.low} · C {money(d.close)} · Vol {d.volume.toLocaleString('en-IN')}</div>
     <div ref={ref} className="plot"/>

@@ -44,12 +44,12 @@ def _ensure_hf_lfs_hydrated() -> None:
         return
 
     project_root = Path(__file__).resolve().parent
-    for folder in ("models_price", "models_storage", "models_storage_stationary", "models_storage_v2", "models_storage_v3"):
+    for folder in ("models_study", "models_price", "models_storage", "models_storage_stationary", "models_storage_v2", "models_storage_v3"):
         target_dir = project_root / folder
         if not target_dir.exists():
             continue
         for artifact in target_dir.rglob("*"):
-            if artifact.is_file() and artifact.suffix in {".keras", ".pkl"}:
+            if artifact.is_file() and artifact.suffix in {".npz", ".keras", ".pkl"}:
                 try:
                     size = artifact.stat().st_size
                     is_stub = size < 220
@@ -76,7 +76,7 @@ def _run_quick_forecast(symbol: str) -> str:
     try:
         res = forecast(symbol)
         return (
-            f"Symbol: {res['symbol']}\n"
+            f"Symbol: {res['symbol']} · {res.get('model_name','CNN-LSTM')} · {'Recorded' if res['recorded'] else 'Provisional'}\n"
             f"Completed Session: {res['latest_completed_session']} (Close: ₹{res['last_close']:.2f})\n"
             f"Target Session: {res['target_date']}\n"
             f"Predicted Close: ₹{res['predicted_close']:.2f} ({res['expected_change_pct']:+.2f}% / {res['direction']})\n"
@@ -92,9 +92,9 @@ quick_forecast = _run_quick_forecast
 with gr.Blocks(title="StockSense AI — ML Research Backend") as demo:
     gr.Markdown(
         "# StockSense AI — Research Backend & API Server\n"
-        "This Hugging Face Gradio Space hosts the FastAPI ML inference engine (`cnn-lstm-price-v1`), "
+        "This Hugging Face Gradio Space hosts the FastAPI ML inference engine (`selected-close-v1` and archived models), "
         "explainability service, and prospective research evaluation routes (`/api/*`).\n\n"
-        f"- **Market Status:** `{market_status_service.get_market_status()}`\n"
+        f"- **Market status at startup:** `{market_status_service.get_market_status()}`\n"
         "- **Swagger API Docs:** `/docs`\n"
         "- **Health Probe:** `/api/system/health`"
     )
